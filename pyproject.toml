@@ -59,7 +59,3 @@ dependencies = [
     "pytest-cov>=4.0.0",
     "anchorscad-test-tools>=0.1.0",
 ]
-
-# Use the reviewed library commit until its distribution is on PyPI.
-[tool.uv.sources]
-anchorscad-3mf = { git = "https://github.com/owebeeone/anchorscad-3mf.git", rev = "b0a17ae380d070d1511d732dc5e1fc2450a7e18b" }
