@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.1
+
+- Validate polygon outlines and holes before rendering. Missing or too few points,
+  short paths and out-of-range indices now raise clear errors.
+- Reject fractional, string and boolean path indices before integer conversion.
+  Python and NumPy integer indices remain supported.
+
 ## 2.3.0
 
 Manifold 4 support and direct multi-material 3MF export.
