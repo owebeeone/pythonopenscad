@@ -1,8 +1,23 @@
 # PythonOpenScad (POSC) #
 
-# Introduction
+Python OpenSCAD is a Python library for building 3D models. Generate OpenSCAD
+scripts or export **STL** and [**multi-material 3MF**](#portable-3mf-export)
+files directly from Python using Manifold 4. Direct mesh export works without
+installing OpenSCAD.
 
-PythonOpenScad is a Python library for generating 3D models, primarily targeting [OpenSCAD](https://www.openscad.org/) scripts but now also supporting direct mesh generation via the [manifold3d](https://github.com/elalish/manifold) library.
+> **2.3.0 preview** — The Manifold 4 and 3MF examples below require the upcoming release.
+
+Version 2.3.0 uses `manifold3d>=4.0.0,<5` for Boolean operations and extrusion.
+Install the optional `threemf` extra for 3MF export. Python 3.10 or later remains supported. The original
+comprehensive primitive gallery is covered by headless regression tests.
+For Manifold colors, use named colors or RGB/RGBA vectors. Hexadecimal strings
+are passed through to OpenSCAD scripts but are not parsed by the mesh backend.
+Planar DEBUG highlighting changes existing vertex alpha after unified extrusion.
+Triangles interpolate alpha across highlight boundaries; exact color seams do
+not add geometry. Vertices within rounding distance of a DEBUG boundary retain
+highlight alpha; collapsed extrusion apices conservatively retain that alpha.
+
+# Introduction
 
 The primary client for PythonOpenScad is [anchorSCAD](https://github.com/owebeeone/anchorscad), which is a library for generating models from Python code with much easier metaphors for building complex models (holes vs difference, composite shapes,
 multi-material and multi-part models, path builders, and a whole lot more). PythonOpenScad aims to provide a robust API for both script generation and direct mesh manipulation.
@@ -94,6 +109,113 @@ Note that the OpenScad script above is all using floating point numbers. This is
 If you paste this code into OpenScad you get this:
 
 ![OpenScad example](assets/text_example.png)
+
+## Portable 3MF export
+
+Install the optional 3MF support with `python -m pip install "pythonopenscad[threemf]>=2.3.0"`.
+From a 2.3.0 checkout use `python -m pip install -e ".[threemf]"`. The writer uses
+[AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/) and XDataTrees.
+It needs neither an OpenSCAD executable nor an intermediate STL file.
+
+### Write a two-material assembly
+
+Pass the original model tree to the writer. Each immediate child of a
+top-level `LazyUnion` becomes an aligned mesh. An ordinary solid becomes
+one mesh. A merged Manifold solid no longer has the region boundaries.
+
+```python
+from pythonopenscad import Color, Cube, LazyUnion, Translate
+from pythonopenscad.materials import Material
+from pythonopenscad.threemf import write_3mf
+
+body = Color("royalblue")(Cube(10)).setDescriptor(Material("Body"))
+cap = Translate([0, 0, 10])(Color("crimson")(Cube([10, 10, 2])))
+cap.setDescriptor(Material("Cap"))
+model = LazyUnion()(body, cap).setMetadataName("Housing")
+write_3mf(model, "assembly.3mf")
+```
+
+The result is one assembly with two meshes meeting at Z = 10 mm.
+Portable files contain material names and display colours. Assign printer
+filaments in your slicer or use an Orca template.
+
+- Use a distinct name for each material, even if two colours match.
+  Repeated names share a material. Mixed colours within one material
+  fall back to neutral grey. Unnamed meshes have no material binding.
+- Use 3D solids. Disabled nodes and ordinary background geometry are
+  excluded. The writer does not resolve
+  overlaps between materials. Portable export replaces the target file.
+- With AnchorSCAD, pass `result.parts[(part_name, "physical")]` for one
+  file per physical part. With `PoscModel`, pass `wrapper.get_posc_obj()`.
+
+### Keep nonprintable references
+
+Pass AnchorSCAD's combined `result.rendered_shape` to retain nonphysical
+materials. A physical part alone does not contain the anchors. For standalone
+models, put each reference in a separate top-level region. After the example above:
+
+```python
+anchor = Translate([15, 0, 0])(Cube([2, 2, 20]))
+anchor.setDescriptor(Material("Reference anchor", physical=False))
+guided = LazyUnion()(body, cap, anchor)
+write_3mf(guided, "portable.3mf")
+write_3mf(guided, "slicer.3mf", slicer_references=True)
+```
+
+Portable output stores each reference as an unbuilt `other` object. Readers
+may hide it. For OrcaSlicer and PrusaSlicer, use `slicer_references=True`
+or `--3mf --slicer-references` to show references as separate build items
+with `printable="0"`. Orca templates use this mode automatically. Helpers
+require no filament assignment. Keep the objects together when moving
+them. Auto-arrange can separate them. Other slicers may ignore this flag
+and print the helpers. Check the sliced preview before printing.
+
+### Use an OrcaSlicer template
+
+Start with a trusted, unsliced project saved as `printer.3mf` with at
+least two filament slots. A single placeholder object is enough. Run this
+after the housing example and use a new output path.
+
+```python
+from anchorscad_lib.threemf.orca import OrcaProject
+
+template = OrcaProject("printer.3mf")
+slots = write_3mf(
+    model, "assembly-orca.3mf", template=template,
+    filament_by_material={"Body": 1, "Cap": 2},
+)
+print(slots)
+```
+
+Open the output **as a project**. The new assembly replaces the placeholder
+and is centred on the plate. The template supplies printer, process and
+filament settings. The source project stays intact.
+
+Explicit assignments use one-based slots. Remaining names can match
+unambiguous template part names. To assign unmatched names by display
+colour, pass `match_colors=True`. Otherwise an unmapped name raises an error.
+Verify assignments, material suitability and plate fit before slicing.
+
+### Command line and viewer
+
+For scripts calling `posc_main([model])`, select one or both formats.
+
+```sh
+python model.py --3mf --stl --no-view --output-base housing
+```
+
+This writes `housing.3mf` and `housing.stl`. Multiple input models get numbered
+filenames. Use the Python API for Orca templates and filament mapping.
+
+| Key | Action |
+| --- | --- |
+| `[` or `]` | Select a material in the window title |
+| `M` | Hide or show the selected material |
+| `1` through `9` | Toggle a numbered material |
+| `0` | Show all materials |
+
+Toggles affect every region sharing the name. Viewer visibility leaves
+exported geometry unchanged.
 
 # Modules (OpenSCAD functions) and Lazy Unions
 
