@@ -109,15 +109,16 @@ If you paste this code into OpenScad you get this:
 
 ## Portable 3MF export
 
-Use `write_3mf` to export a model directly to a 3MF file with named material
-regions and display colours. The writer uses [AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/)
-and XDataTrees. It needs neither an OpenSCAD executable nor an intermediate STL file.
+Python OpenSCAD can export a **multi-material object as one portable 3MF file**.
+Group the material regions with a top-level `LazyUnion`. Each child stays
+a separate mesh in its original position, so you can assign filaments in
+your slicer without realigning the pieces.
 
 ### Write a two-material assembly
 
-Pass the original model tree to the writer. Each immediate child of a
-top-level `LazyUnion` becomes an aligned mesh. An ordinary solid becomes
-one mesh. A merged Manifold solid no longer has the region boundaries.
+Give the body and cap their own material names and colours, then pass the
+`LazyUnion` directly to `write_3mf`. Merging the solids first would erase
+the boundary between them.
 
 ```python
 from pythonopenscad import Color, Cube, LazyUnion, Translate
@@ -191,6 +192,9 @@ Explicit assignments use one-based slots. Remaining names can match
 unambiguous template part names. To assign unmatched names by display
 colour, pass `match_colors=True`. Otherwise an unmapped name raises an error.
 Verify assignments, material suitability and plate fit before slicing.
+
+The 3MF writer uses [AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/)
+and XDataTrees to package the meshes and material information.
 
 ### Command line and viewer
 
