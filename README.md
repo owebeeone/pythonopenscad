@@ -2,14 +2,12 @@
 
 Python OpenSCAD is a Python library for building 3D models. Generate OpenSCAD
 scripts or export **STL** and [**multi-material 3MF**](#portable-3mf-export)
-files directly from Python using Manifold 4. Direct mesh export works without
+files directly from Python using Manifold. Direct mesh export works without
 installing OpenSCAD.
 
-> **2.3.0 preview** — The Manifold 4 and 3MF examples below require the upcoming release.
+Manifold handles Boolean operations and extrusion. Install the optional
+`threemf` extra for 3MF export.
 
-Version 2.3.0 uses `manifold3d>=4.0.0,<5` for Boolean operations and extrusion.
-Install the optional `threemf` extra for 3MF export. Python 3.10 or later remains supported. The original
-comprehensive primitive gallery is covered by headless regression tests.
 For Manifold colors, use named colors or RGB/RGBA vectors. Hexadecimal strings
 are passed through to OpenSCAD scripts but are not parsed by the mesh backend.
 Planar DEBUG highlighting changes existing vertex alpha after unified extrusion.
@@ -30,7 +28,7 @@ You can install PythonOpenScad using pip:
 pip install pythonopenscad
 ```
 
-Note: PythonOpenScad requires Python 3.10 or later.
+See [the package metadata](pyproject.toml) for Python requirements.
 
 # Getting Started
 
@@ -112,8 +110,10 @@ If you paste this code into OpenScad you get this:
 
 ## Portable 3MF export
 
-Install the optional 3MF support with `python -m pip install "pythonopenscad[threemf]>=2.3.0"`.
-From a 2.3.0 checkout use `python -m pip install -e ".[threemf]"`. The writer uses
+> **Preview** — The 3MF examples require the upcoming release.
+
+Install the optional 3MF support with `python -m pip install "pythonopenscad[threemf]"`.
+From a checkout with 3MF support use `python -m pip install -e ".[threemf]"`. The writer uses
 [AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/) and XDataTrees.
 It needs neither an OpenSCAD executable nor an intermediate STL file.
 
@@ -382,7 +382,7 @@ Given there are 2 active projects the big difference seems to be the API. [Solid
 
 [SolidPython](https://github.com/SolidCode/SolidPython) appears to be much more active than [OpenPyScad](https://github.com/taxpon/openpyscad) and contains a number of interesting enhancements with the inclusion of "holes". This can be positive or negative, I think negative. Personally I'd prefer another totally separate API layer that has much richer support and distances itself from the OpenScad api entirely.
 
-So why did I write PythonOpenScad? I really don't like the OpenScad syntax and I wanted a bit more error checking and flexibility with the supported data types. [OpenPyScad](https://github.com/taxpon/openpyscad) could be a whole lot better and it seems like it needs a bit of a rewrite. It still supports Python 2 (and 3) but I wanted to move on.
+So why did I write PythonOpenScad? I really don't like the OpenScad syntax and I wanted a bit more error checking and flexibility with the supported data types. [OpenPyScad](https://github.com/taxpon/openpyscad) could be a whole lot better and it seems like it needs a bit of a rewrite.
 
 PythonOpenScad provides a layer to generate OpenScad scripts or directly manipulate 3D meshes using Manifold3D. I will only entertain features that are specific to supporting OpenScad compatibility or Manifold3D integration in PythonOpenScad. PythonOpenScad supports both the [SolidPython](https://github.com/SolidCode/SolidPython) and [OpenPyScad](https://github.com/taxpon/openpyscad) solid modelling API styles.
 
