@@ -5,8 +5,7 @@ scripts or export **STL** and [**multi-material 3MF**](#portable-3mf-export)
 files directly from Python using Manifold. Direct mesh export works without
 installing OpenSCAD.
 
-Manifold handles Boolean operations and extrusion. Install the optional
-`threemf` extra for 3MF export.
+Manifold handles Boolean operations and extrusion. STL and 3MF export are included by default.
 
 For Manifold colors, use named colors or RGB/RGBA vectors. Hexadecimal strings
 are passed through to OpenSCAD scripts but are not parsed by the mesh backend.
@@ -110,8 +109,8 @@ If you paste this code into OpenScad you get this:
 
 ## Portable 3MF export
 
-Install the optional 3MF support with `python -m pip install "pythonopenscad[threemf]"`.
-From this checkout use `python -m pip install -e ".[threemf]"`. The writer uses
+Install Python OpenSCAD with `python -m pip install pythonopenscad`, or use
+`python -m pip install -e .` from this checkout. The writer uses
 [AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/) and XDataTrees.
 It needs neither an OpenSCAD executable nor an intermediate STL file.
 
