@@ -136,17 +136,15 @@ class FontCacheEntry:
                 "Liberation Sans",
             ]
             for fallback in fallback_fonts:
+                # Pillow accepts filenames, while the fallback list contains family names.
+                path = self._find_font_file(fallback, None) or fallback
                 try:
-                    self.pil_font = ImageFont.truetype(fallback, size=int(self.size * 3.937))
-                    log.debug(f"Using fallback PIL font '{fallback}'.")
-                    # Try to get path for fontTools fallback
-                    if hasattr(self.pil_font, "path"):
-                        font_path_found = self.pil_font.path
-                    else:
-                        font_path_found = self._find_font_file(fallback, None)
-                    break  # Stop on first successful fallback
+                    self.pil_font = ImageFont.truetype(path, size=int(self.size * 3.937))
                 except OSError:
-                    continue  # Try next fallback
+                    continue
+                font_path_found = getattr(self.pil_font, "path", path)
+                log.debug("Using fallback font %s", font_path_found)
+                break
             if self.pil_font is None:
                 raise ValueError(
                     f"Could not load font '{self.font_name}' or any fallback fonts with PIL."

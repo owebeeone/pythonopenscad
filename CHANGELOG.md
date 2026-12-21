@@ -8,6 +8,7 @@ Manifold 4 support and direct multi-material 3MF export.
   Support portable output and Orca project templates.
 - Keep nonphysical references outside the portable build and support visible,
   nonprintable items in OrcaSlicer and PrusaSlicer with AnchorSCAD 3MF 0.2.0.
+- Resolve installed fallback fonts by family when the requested font is missing.
 - Toggle named material regions independently in the OpenGL viewer.
 - Require manifold3d >=4.0.0,<5. Manifold 3 is no longer supported by this release.
 - Update circular-quality calls, positive-fill cross-section construction,

@@ -15,6 +15,26 @@ except ImportError:
 
 class TestTextRender(unittest.TestCase):
 
+    def test_missing_font_resolves_fallback_family_to_file(self):
+        from unittest.mock import Mock, patch
+
+        def family_path(family, style):
+            return "/fonts/DejaVuSans.ttf" if family == "DejaVu Sans" else None
+
+        def load(path, size):
+            if path != "/fonts/DejaVuSans.ttf":
+                raise OSError("Pillow requires a filename")
+            return Mock(path=path)
+
+        with patch.object(text_render.FontCacheEntry, "_find_font_file", side_effect=family_path), \
+                patch.object(text_render.ImageFont, "truetype", side_effect=load), \
+                patch.object(text_render.fontTools.ttLib, "TTFont") as ttfont:
+            entry = object.__new__(text_render.FontCacheEntry)
+            entry.font_name, entry.size, entry.pil_font = "Unavailable", 10, None
+            ttfont.return_value.__getitem__.return_value.unitsPerEm = 1000
+            entry._load_font()
+            ttfont.assert_called_once_with("/fonts/DejaVuSans.ttf")
+
     def test_simple_text_rendering(self):
         """
         Tests basic text rendering with default parameters.
