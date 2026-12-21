@@ -110,10 +110,8 @@ If you paste this code into OpenScad you get this:
 
 ## Portable 3MF export
 
-> **Preview** — The 3MF examples require the upcoming release.
-
 Install the optional 3MF support with `python -m pip install "pythonopenscad[threemf]"`.
-From a checkout with 3MF support use `python -m pip install -e ".[threemf]"`. The writer uses
+From this checkout use `python -m pip install -e ".[threemf]"`. The writer uses
 [AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/) and XDataTrees.
 It needs neither an OpenSCAD executable nor an intermediate STL file.
 
