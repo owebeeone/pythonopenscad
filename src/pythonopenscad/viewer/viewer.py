@@ -101,6 +101,8 @@ class Viewer(ViewerBase):
      E - Toggle edge effect rotation interaction
      T - Toggle axes stipple (dashed negative axes)
      F - Toggle polygon offset for wireframes
+     [ / ] - Select previous / next material
+     M - Toggle selected material, 1-9 - Toggle by number, 0 - Show all
      ESC - Close viewer
      = - Zoom in (keyboard alternative to mouse wheel)
      - - Zoom out (keyboard alternative to mouse wheel)
@@ -154,6 +156,7 @@ class Viewer(ViewerBase):
                 print(f"Viewer: Error requesting OpenGL 3.0 context version: {e}")
 
         # --- Model Preparation (can happen before window creation) ---
+        self._set_materials(self.models)
         self.original_models = self.models  # Store original models
         if self.models and self.use_coalesced_models:
             opaque_model, transparent_model = Model.create_coalesced_models(self.models)
@@ -358,6 +361,8 @@ class Viewer(ViewerBase):
 
         # Make sure we're operating on the correct window
         glut.glutSetWindow(self.window_id)
+        if self.material_names:
+            glut.glutSetWindowTitle(self._material_title().encode())
 
         # Register callbacks
         glut.glutDisplayFunc(self._display_callback)
@@ -1020,6 +1025,7 @@ class Viewer(ViewerBase):
 
             # Track whether any models rendered successfully
             rendering_success = False
+            visible = self._visible_models()
 
             try:
                 # Set up view
@@ -1028,21 +1034,21 @@ class Viewer(ViewerBase):
                 # When using coalesced models, they're already sorted with transparent last
                 if not self.use_coalesced_models:
                     # Sort models - opaque first, then transparent
-                    opaque_models = [model for model in self.models if not model.has_alpha_lt1]
-                    transparent_models = [model for model in self.models if model.has_alpha_lt1]
+                    opaque_models = [model for model in visible if not model.has_alpha_lt1]
+                    transparent_models = [model for model in visible if model.has_alpha_lt1]
                 else:
                     # If we're using coalesced models, they're already properly sorted
                     # The first model is opaque, and if there's a second one, it's transparent
                     opaque_models = []
                     transparent_models = []
 
-                    if len(self.models) > 0:
+                    if len(visible) > 0:
                         # First model is always opaque when coalesced
-                        opaque_models = [self.models[0]]
+                        opaque_models = [visible[0]]
 
                         # Second model (if exists) contains all transparent triangles
-                        if len(self.models) > 1:
-                            transparent_models = [self.models[1]]
+                        if len(visible) > 1:
+                            transparent_models = [visible[1]]
 
                 # Check if we can use shader-based rendering
                 using_shader = False
@@ -1072,7 +1078,7 @@ class Viewer(ViewerBase):
                             using_shader = False
 
                     # Draw all models to fill the Z-buffer
-                    for model in self.models:
+                    for model in visible:
                         model.draw()
 
                     # Second pass: Draw wireframe using the filled Z-buffer
@@ -1096,7 +1102,7 @@ class Viewer(ViewerBase):
                     gl.glPushMatrix()
 
                     # Draw all models
-                    for model in self.models:
+                    for model in visible:
                         model.draw()
                         rendering_success = True
 
@@ -1180,7 +1186,7 @@ class Viewer(ViewerBase):
                 rendering_success = False
 
             # If normal rendering failed, use appropriate fallback
-            if not rendering_success:
+            if visible and not rendering_success:
                 if is_core:
                     # Use special core profile fallback
                     self._render_core_profile_fallback()
@@ -1551,8 +1557,47 @@ class Viewer(ViewerBase):
 
         glut.glutPostRedisplay()
 
+    def _set_materials(self, models):
+        self.material_names = tuple(dict.fromkeys(
+            model.material_name for model in models if model.material_name))
+        self.hidden_materials = set()
+        self.material_index = 0
+        if self.material_names:
+            self.use_coalesced_models = False
+
+    def _visible_models(self):
+        return [m for m in self.models if m.material_name not in self.hidden_materials]
+
+    def _material_title(self):
+        name = self.material_names[self.material_index]
+        state = "hidden" if name in self.hidden_materials else "visible"
+        return (f"{self.title} | Material {self.material_index + 1}/{len(self.material_names)} "
+                f"{name} ({state}) | [ ] select, M toggle, 0 show all")
+
+    def _material_key(self, key):
+        count = len(self.material_names)
+        if not count:
+            return False
+        if key == b"0":
+            self.hidden_materials.clear()
+        elif key in (b"[", b"]"):
+            step = 1 if key == b"]" else -1
+            self.material_index = (self.material_index + step) % count
+        else:
+            if key in b"123456789" and int(key) <= count:
+                self.material_index = int(key) - 1
+            elif key.lower() != b"m":
+                return False
+            self.hidden_materials.symmetric_difference_update(
+                {self.material_names[self.material_index]})
+        return True
+
     def _keyboard_callback(self, key, x, y):
         """GLUT keyboard callback."""
+        if self._material_key(key):
+            glut.glutSetWindowTitle(self._material_title().encode())
+            glut.glutPostRedisplay()
+            return
         func = KEY_BINDINGS.get(key)
         if func:
             func(self)
@@ -1807,6 +1852,8 @@ class Viewer(ViewerBase):
 
     def toggle_coalesced_mode(self):
         """Toggle between using coalesced models and original models."""
+        if self.material_names:
+            return  # Keep material groups independently drawable.
         self.use_coalesced_models = not self.use_coalesced_models
 
         # Update models with the new setting
@@ -1831,6 +1878,7 @@ class Viewer(ViewerBase):
         for old_model in self.models:
             old_model.delete()
 
+        self._set_materials(models)
         self.original_models = models
 
         # Create new set of models (coalesced or original)

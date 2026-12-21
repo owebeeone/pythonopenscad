@@ -25,6 +25,7 @@ class Model:
     color_offset: int = 3
     normal_offset: int = 7
     stride: int = 10
+    material_name: str | None = None
 
     def __post_init__(self):
         """
@@ -76,7 +77,10 @@ class Model:
         tri_indices = triangles.reshape(-1)
 
         # Flatten triangles and use to index positions
-        vertex_data = positions[tri_indices]
+        # Manifold 4 stores XYZ, normals, RGBA. Keep the viewer's public
+        # interleaved layout (XYZ, RGBA, normals) unchanged.
+        vertex_data = (positions[tri_indices][:, [0, 1, 2, 6, 7, 8, 9, 3, 4, 5]]
+                       if len(triangles) else np.empty((0, 10), dtype=np.float32))
 
         # Flatten the vertex data to 1D
         flattened_vertex_data = vertex_data.reshape(-1)

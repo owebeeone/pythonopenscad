@@ -1,0 +1,81 @@
+"""Resolve named regions without flattening the outer lazy union."""
+from dataclasses import dataclass
+
+from .base import LazyUnion
+from .m3dapi import M3dRenderer, RenderContextManifold
+from .modifier import DISABLE, SHOW_ONLY, TRANSPARENT
+
+
+@dataclass(frozen=True)
+class Material:
+    """Optional descriptor for standalone Python OpenSCAD models."""
+    name: str
+    physical: bool = True
+
+
+def _has_selection(node):
+    if node.has_modifier(DISABLE):
+        return False
+    return node.has_modifier(SHOW_ONLY) or any(_has_selection(c) for c in node.children())
+
+
+def _visible_children(node):
+    # Match renderChildren: a direct selection takes precedence over nested ones.
+    children = [c for c in node.children() if not c.has_modifier(DISABLE)]
+    for child in children:
+        if child.has_modifier(SHOW_ONLY):
+            return [child]
+    for child in children:
+        if _has_selection(child):
+            return [child]
+    return children
+
+
+def _materials(node):
+    descriptor = node.getDescriptor()
+    if isinstance(descriptor, Material):
+        yield descriptor
+    elif callable(getattr(descriptor, "get_material", None)):
+        # AnchorSCAD PartMaterial, without importing AnchorSCAD.
+        material = descriptor.get_material()
+        yield Material(material.name, getattr(getattr(material, "kind", None), "physical", True))
+    else:
+        for child in _visible_children(node):
+            yield from _materials(child)
+
+
+def has_materials(model):
+    return isinstance(model, LazyUnion) and any(m.physical for m in _materials(model))
+
+
+def _regions(model, *, exporting):
+    if model.has_modifier(DISABLE) or model.has_modifier(TRANSPARENT):
+        return
+    children = _visible_children(model) if isinstance(model, LazyUnion) else [model]
+    for child in children:
+        materials = set(_materials(child))
+        if exporting and len(materials) > 1:
+            raise ValueError("Use separate LazyUnion children for distinct materials")
+        context = child.renderObj(M3dRenderer())
+        if exporting and not isinstance(context, RenderContextManifold):
+            raise ValueError("3MF export requires 3D solids")
+        yield next(iter(materials)) if len(materials) == 1 else None, context
+
+
+def render_regions(model, *, printable=True):
+    for material, context in _regions(model, exporting=printable):
+        if printable and material and not material.physical:
+            continue
+        yield material.name if material and material.physical else None, context
+
+
+def export_regions(model):
+    """Preserve explicitly nonphysical regions, including their preview shells."""
+    for material, context in _regions(model, exporting=True):
+        physical = material is None or material.physical
+        solids = [context.get_solid_manifold()]
+        if not physical:
+            solids.append(context.get_shell_manifold())
+        for solid in solids:
+            if not solid.is_empty():
+                yield material.name if material else None, physical, solid

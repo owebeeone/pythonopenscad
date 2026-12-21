@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pythonopenscad"
-version = "2.2.19"
+version = "2.3.0"
 authors = [
     { name = "Gianni Mariani", email = "gianni@mariani.ws" },
 ]
@@ -21,7 +21,7 @@ classifiers = [
 dependencies = [
     "distributed>=2025.1.0",
     "numpy>=2.2.1",
-    "manifold3d>=3.1.0",
+    "manifold3d>=4.0.0,<5",
     "mapbox-earcut>=1.0.3",
     "mapbox>=0.18.1",
     "frozendict>=2.3.0",
@@ -30,18 +30,36 @@ dependencies = [
     "uharfbuzz>=0.48.0",
     "datatrees>=0.2.1",
     "numpy-stl>=3.2.0",
-    "pyopengl>=3.1.9",
+    "pyopengl[glut]>=4.0.0,<5",
     "pyglm>=2.8.0",
     "hershey-fonts>=2.1.0",
     "anchorscad-linear>=0.1.1",
+    "anchorscad-3mf>=0.2.0",
 ]
 
 [project.urls]
 Homepage = "https://github.com/owebeeone/pythonopenscad"
 "Bug Tracker" = "https://github.com/owebeeone/pythonopenscad/issues"
 
+[project.optional-dependencies]
+test = ["pytest>=7", "pytest-cov>=4", "anchorscad-test-tools>=0.1.0"]
+
+[tool.hatch.build]
+exclude = ["src/pythonopenscad/m3d_util.py", "my_model.scad", "**/__pycache__", "**/*.pyc"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pythonopenscad"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/examples", "/assets", "/tools", "/README.md", "/CHANGELOG.md", "/MANIFOLD4.md", "/RELEASE.md", "/AGENTS.md", "/gearu.toml", "/pyproject.toml", "/pytest.ini", "/uv.lock"]
+
 [tool.hatch.envs.test]
 dependencies = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
+    "anchorscad-test-tools>=0.1.0",
 ]
+
+# Use the reviewed library commit until its distribution is on PyPI.
+[tool.uv.sources]
+anchorscad-3mf = { git = "https://github.com/owebeeone/anchorscad-3mf.git", rev = "b0a17ae380d070d1511d732dc5e1fc2450a7e18b" }

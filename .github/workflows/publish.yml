@@ -24,19 +24,23 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.x"
+          python-version: "3.12"
 
       - name: Build release distributions
         run: |
-          # NOTE: put your own distribution build steps here.
-          python -m pip install build
-          python -m build
+          python -m pip install uv
+          uv run --locked --extra test --python 3.10 python -m pytest -q
+          uv build --out-dir dist
+          uv run --locked --extra test --python 3.10 python tools/check_release.py dist
 
       - name: Upload distributions
         uses: actions/upload-artifact@v4
         with:
           name: release-dists
-          path: dist/
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
 
   pypi-publish:
     runs-on: ubuntu-latest

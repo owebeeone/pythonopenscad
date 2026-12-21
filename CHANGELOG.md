@@ -1,0 +1,43 @@
+# Changelog
+
+## 2.3.0
+
+Manifold 4 support and direct multi-material 3MF export.
+
+- Export aligned, named material meshes with AnchorSCAD 3MF by default.
+  Support portable output and Orca project templates.
+- Keep nonphysical references outside the portable build and support visible,
+  nonprintable items in OrcaSlicer and PrusaSlicer with AnchorSCAD 3MF 0.2.0.
+- Toggle named material regions independently in the OpenGL viewer.
+- Require manifold3d >=4.0.0,<5. Manifold 3 is no longer supported by this release.
+- Update circular-quality calls, positive-fill cross-section construction,
+  mesh simplification, and projection for the Manifold 4 API.
+- Keep generated normals in Manifold 4's reserved channels and preserve RGBA
+  under transforms. Convert to the existing viewer layout at its boundary.
+- Keep legacy PythonOpenSCAD mesh vertex layout (XYZ/RGBA/normals) and accept
+  both legacy (n,4,3) and current (n,3,4) mesh run transforms.
+- Explicitly remove degenerate triangles after mesh ingest, retaining the
+  cleanup performed automatically by Manifold 3.
+- Honor object/global `_fn`, `_fa`, and `_fs` when rendering meshes.
+- Install PyOpenGL's GLUT extra for the Windows native viewer. Require
+  PyOpenGL >=4.0.0,<5. Python >=3.10 remains supported.
+- Collect both test filename conventions, keep default tests headless, and
+  add regression coverage for the original comprehensive primitive gallery.
+- Correct nested intersection grouping, multi-child 2D reductions, Euler and
+  scalar rotations, planar resize and negative-X revolve placement.
+- Carry planar debug/background geometry through transforms and extrusion;
+  handle disabled and empty inputs without changing dimensionality or crashing.
+- Honor explicit zero extrusion scale, normalize named RGBA colors, scope
+  SHOW_ONLY traversal state to each render, and bake context transforms once
+  during consolidation and insertion.
+- Preserve concrete empty outputs for directly disabled roots and dimensional
+  inference for nested empty operands, including empty-left subtraction.
+- Generate unified extrusion geometry once; planar DEBUG modifies only vertex
+  alpha and survives planar hull. Existing triangles interpolate highlight
+  boundaries instead of splitting the modeled solid for exact preview seams.
+
+Mesh tolerance now requests explicit simplification after ingest. Relative
+precision, tessellation, and triangle counts can differ from Manifold 3;
+compare geometry with tolerances rather than expecting identical topology.
+The original gallery uses the existing native viewer rather than Qt.
+Known viewer transparency, lifecycle, and rendering-fallback issues are deferred.

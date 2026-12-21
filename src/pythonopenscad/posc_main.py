@@ -63,6 +63,22 @@ class PoscModel:
 
     def get_viewer_models(self, include_shells: bool = False) -> list[Model]:
         """Returns a viewer Model for the solid manifold."""
+        from pythonopenscad.materials import has_materials, render_regions
+        obj = self.get_posc_obj()
+        if has_materials(obj):
+            models = []
+            for name, context in render_regions(obj, printable=False):
+                if isinstance(context, RenderContextCrossSection):
+                    context = M3dRenderer()._linear_extrude([context], 1)
+                solids = [(context.get_solid_manifold(), None)]
+                if include_shells:
+                    solids.append((context.get_shell_manifold(), True))
+                for solid, alpha in solids:
+                    if not solid.is_empty():
+                        model = Model.from_manifold(solid, has_alpha_lt1=alpha)
+                        model.material_name = name
+                        models.append(model)
+            return models
         manifold = self.get_solid_manifold()
         if not include_shells:
             return [Model.from_manifold(manifold)]
@@ -146,6 +162,10 @@ class PoscMainRunner:
         add_bool_arg(parser, "solids", "Only process solid geometry (ignore shells/debug geometry).", default=False)
 
         # --- Actions ---
+        parser.add_argument("--3mf", dest="three_mf", action="store_true",
+                            help="Export aligned material meshes to 3MF.")
+        parser.add_argument("--slicer-references", action="store_true",
+                            help="With --3mf, show nonprintable references in Orca/Prusa.")
         add_bool_arg(parser, "view", "View the models in the OpenGL viewer.", default=self.default_view)
         add_bool_arg(parser, "stl", "Export solid models to STL files.", default=self.default_stl)
         add_bool_arg(parser, "png", "Save a PNG image using the viewer settings (requires viewer modification for non-interactive use).", default=self.default_png)
@@ -219,7 +239,7 @@ class PoscMainRunner:
             print("No models were generated or provided.", file=sys.stderr)
             return
 
-        actions_requested = self.args.view or self.args.stl or self.args.png or self.args.scad
+        actions_requested = self.args.three_mf or self.args.view or self.args.stl or self.args.png or self.args.scad
         if not actions_requested:
             print("No action specified. Use --view, --stl, --png etc.", file=sys.stderr)
             return
@@ -235,6 +255,14 @@ class PoscMainRunner:
             filename = f"{output_base}.scad"
             model.write(filename)
             print(f"Exported SCAD: {output_base}.scad")
+
+        if self.args.three_mf:
+            from pythonopenscad.threemf import write_3mf
+            for i, model in enumerate(self.posc_models):
+                suffix = f"_{i}" if len(self.posc_models) > 1 else ""
+                filename = f"{output_base}{suffix}.3mf"
+                write_3mf(model.get_posc_obj(), filename, slicer_references=self.args.slicer_references)
+                print(f"Exported 3MF: {filename}")
 
         # --- STL Action ---
         if self.args.stl:

@@ -290,13 +290,13 @@ def _exactSinCos(degs: float) -> tuple[float, float]:
         return np.sin(_to_radians(degs)), np.cos(_to_radians(degs))
 
 
-def _rotPitchRollYaw(pitch: float, roll: float, yaw: float) -> np.ndarray:
+def _rotPitchRollYaw(x: float, y: float, z: float) -> np.ndarray:
     """Returns a matrix that causes a rotation about the X, Y, and Z axes by the
-    given pitch, roll, and yaw angles."""
+    given X, Y, and Z angles, in X then Y then Z composition order."""
     return (
-        _rotZSinCos(*_exactSinCos(yaw))
-        @ _rotYSinCos(*_exactSinCos(pitch))
-        @ _rotXSinCos(*_exactSinCos(roll))
+        _rotZSinCos(*_exactSinCos(z))
+        @ _rotYSinCos(*_exactSinCos(y))
+        @ _rotXSinCos(*_exactSinCos(x))
     )
 
 
@@ -347,15 +347,14 @@ class RenderContext(Generic[TM3d]):
     transform_mat: np.ndarray = field(default_factory=lambda: IDENTITY_TRANSFORM)
     solid_objs: tuple[TM3d, ...] = ()
     shell_objs: tuple[TM3d, ...] = ()
+    # Planar DEBUG regions carry shading intent until a 3D operation can
+    # assign vertex properties. Geometry stays in the solid set as usual.
+    debug_regions: tuple[TM3d, ...] = ()
 
     def as_transparent(self) -> 'RenderContext':
         """Applies the OpenSCAD % modifier."""
-        return RenderContext(
-            api=self.api,
-            transform_mat=self.transform_mat,
-            solid_objs=(),
-            shell_objs=self.shell_objs + self.solid_objs,
-        )
+        return replace(self, solid_objs=(), shell_objs=self.shell_objs + self.solid_objs,
+                       debug_regions=())
 
     def transform(self, transform: np.ndarray) -> 'RenderContext':
         transform = np.asarray(transform)
@@ -368,8 +367,7 @@ class RenderContext(Generic[TM3d]):
             transform = np.concatenate([transform, [[0, 0, 0, 1]]])
 
         new_transform = transform @ self.transform_mat
-        cls = type(self)
-        return cls(self.api, new_transform, self.solid_objs, self.shell_objs)
+        return replace(self, transform_mat=new_transform)
 
     def translate(self, v: np.ndarray) -> 'RenderContext':
         return self.transform(
@@ -383,7 +381,7 @@ class RenderContext(Generic[TM3d]):
             return self.transform(_rotPitchRollYaw(*a))
         else:
             if v is None:
-                return self.transform(_rotXSinCos(*_exactSinCos(a)))
+                return self.transform(_rotZSinCos(*_exactSinCos(a)))
 
             transform = _rotVSinCos(v, *_exactSinCos(a))
             return self.transform(transform)
@@ -427,6 +425,9 @@ class RenderContext(Generic[TM3d]):
                     
         return result_manifs
 
+    def _world_debug_regions(self):
+        return self._apply_transforms(lambda: self.debug_regions)
+
     def _apply_and_merge_helper(
         self, other: 'RenderContext'
     ) -> tuple[tuple[TM3d], tuple[TM3d], tuple[TM3d], tuple[TM3d]]:
@@ -441,17 +442,14 @@ class RenderContext(Generic[TM3d]):
         solids, shells, other_solids, other_shells = self._apply_and_merge_helper(other)
 
         cls = type(self)
-        return cls(self.api, IDENTITY_TRANSFORM, solids + other_solids, shells + other_shells)
+        return cls(self.api, IDENTITY_TRANSFORM, solids + other_solids, shells + other_shells,
+                   self._world_debug_regions() + other._world_debug_regions())
 
     def intersect(self, other: 'RenderContext') -> 'RenderContext':
         solids, shells, other_solids, other_shells = self._apply_and_merge_helper(other)
 
         if solids and other_solids:
             result_solids = (solids[0] ^ other_solids[0],)
-        elif solids:
-            result_solids = (solids[0],)
-        elif other_solids:
-            result_solids = (other_solids[0],)
         else:
             result_solids = ()
 
@@ -460,7 +458,9 @@ class RenderContext(Generic[TM3d]):
         result_shells = shells + other_shells
 
         cls = type(self)
-        return cls(self.api, IDENTITY_TRANSFORM, result_solids, result_shells)
+        regions = self._world_debug_regions() + other._world_debug_regions()
+        regions = tuple(r ^ result_solids[0] for r in regions) if result_solids else ()
+        return cls(self.api, IDENTITY_TRANSFORM, result_solids, result_shells, regions)
 
     def difference(self, other: 'RenderContext') -> 'RenderContext':
         solids, shells, other_solids, other_shells = self._apply_and_merge_helper(other)
@@ -479,7 +479,8 @@ class RenderContext(Generic[TM3d]):
         result_shells = shells + other_shells
 
         cls = type(self)
-        return cls(self.api, IDENTITY_TRANSFORM, result_solids, result_shells)
+        regions = tuple(r ^ result_solids[0] for r in self._world_debug_regions()) if result_solids else ()
+        return cls(self.api, IDENTITY_TRANSFORM, result_solids, result_shells, regions)
 
     def getResizeScale(self, newsize: np.ndarray, auto: np.ndarray | bool) -> np.ndarray:
         # This is the code from OpenSCAD's getResizeTransform() function in:
@@ -514,17 +515,24 @@ class RenderContext(Generic[TM3d]):
                 auto = np.array([bool(auto), bool(auto), bool(auto)])
         newsize = _make_array(newsize, np.float32)
 
-        manifold = self.get_solid_manifold()
-        # Get current bounding box sizes
-        bbox: tuple[float, float, float, float, float, float] = manifold.bounding_box()
-        sizes = np.array(bbox[3:]) - np.array(bbox[:3])  # high - low gives dimensions
+        if isinstance(self, RenderContextCrossSection):
+            bbox = self.get_bbox()
+            sizes = np.r_[np.array(bbox[2:]) - bbox[:2], 0.0]
+        else:
+            manifold = self.get_solid_manifold()
+            bbox = manifold.bounding_box()
+            sizes = np.array(bbox[3:]) - bbox[:3]
+        requested = np.zeros(3)
+        requested[:len(newsize)] = newsize
+        newsize = requested
 
         # Find largest dimension
         maxdim = np.argmax(newsize)
 
         # Default scale (scale with 1 if the new size is 0)
         scale = np.ones(3)
-        scale[newsize > 0] = newsize[newsize > 0] / sizes[newsize > 0]
+        valid = (newsize > 0) & (sizes > 0) & np.isfinite(sizes)
+        scale[valid] = newsize[valid] / sizes[valid]
 
         # Autoscale where applicable
         autoscale = scale[maxdim]
@@ -555,7 +563,7 @@ class RenderContext(Generic[TM3d]):
         solids = self._apply_and_merge(self.get_solids)
         shells = self._apply_and_merge(self.get_shells)
         cls = type(self)
-        return cls(self.api, self.transform_mat, solids, shells)
+        return cls(self.api, IDENTITY_TRANSFORM, solids, shells, self._world_debug_regions())
 
 
 @dataclass
@@ -583,12 +591,16 @@ class RenderContextManifold(RenderContext[m3d.Manifold]):
         )
 
     def with_solid(self, manifold: m3d.Manifold) -> 'RenderContext':
-        solids, shells = self._apply_transforms()
-        return RenderContextManifold(self.api, self.transform_mat, solids + (manifold,), shells)
+        """Insert world-space geometry, baking existing transforms once."""
+        solids = self._apply_transforms(self.get_solids)
+        shells = self._apply_transforms(self.get_shells)
+        return RenderContextManifold(self.api, IDENTITY_TRANSFORM, solids + (manifold,), shells)
 
     def with_shell(self, manifold: m3d.Manifold) -> 'RenderContext':
-        solids, shells = self._apply_transforms()
-        return RenderContextManifold(self.api, self.transform_mat, solids, shells + (manifold,))
+        """Insert world-space shell geometry without changing the source context."""
+        solids = self._apply_transforms(self.get_solids)
+        shells = self._apply_transforms(self.get_shells)
+        return RenderContextManifold(self.api, IDENTITY_TRANSFORM, solids, shells + (manifold,))
 
     def get_solid_manifold(self) -> m3d.Manifold:
         solids = self._apply_and_merge(self.get_solids)
@@ -630,10 +642,8 @@ class RenderContextCrossSection(RenderContext[m3d.CrossSection]):
         return transform_23
 
     def get_bbox(self) -> tuple[float, float, float, float]:
-        solids = self.get_solids()
-        if len(solids) != 1:
-            solids = self._apply_and_merge(self.get_solids)
-        return solids[0].bounds()
+        solids = self._apply_and_merge(self.get_solids)
+        return solids[0].bounds() if solids else (0.0, 0.0, 0.0, 0.0)
 
 
 def set_property(manifold: m3d.Manifold, prop: np.ndarray, prop_index: int) -> m3d.Manifold:
@@ -683,7 +693,7 @@ Ctxt = TypeVar("Ctxt", bound=RenderContextManifold | RenderContextCrossSection)
 
 
 class RenderStateCheck(Generic[Ctxt]):
-    THIS_CLASS: type[Ctxt]
+    THIS_CLASS = None
 
     @classmethod
     def check(
@@ -693,10 +703,15 @@ class RenderStateCheck(Generic[Ctxt]):
         func: Callable[[], Ctxt]
         | Callable[[list[RenderContextManifold | RenderContextCrossSection]], Ctxt],
     ) -> Ctxt:
-        if renderer.is_skip_rest() or posc_obj.has_modifier(DISABLE):
-            return cls.THIS_CLASS(renderer)  #  we return a null instance of the render context.
-
+        top_level = renderer.state.depth == 0
+        previous_skip = renderer.state.skip_rest
+        if top_level:
+            renderer.state.skip_rest = False
+        renderer.state.depth += 1
         try:
+            if renderer.is_skip_rest() or posc_obj.has_modifier(DISABLE):
+                return (cls.THIS_CLASS(renderer) if cls.THIS_CLASS is not None
+                        else renderer._empty_context(posc_obj))
             args = ()
             if posc_obj.can_have_children():
                 args = (renderer.renderChildren(posc_obj),)
@@ -706,10 +721,13 @@ class RenderStateCheck(Generic[Ctxt]):
                 result = renderer.apply_debug(result)
             if posc_obj.has_modifier(TRANSPARENT):
                 result = renderer.apply_transparent(result)
-            return result
-        finally:
             if posc_obj.has_modifier(SHOW_ONLY):
                 renderer.mark_skip_rest()
+            return result
+        finally:
+            renderer.state.depth -= 1
+            if top_level:
+                renderer.state.skip_rest = previous_skip
 
 
 class RenderStateCheckManifold(RenderStateCheck[RenderContextManifold]):
@@ -723,6 +741,7 @@ class RenderStateCheckCrossSection(RenderStateCheck[RenderContextCrossSection]):
 @dataclass
 class RendererState:
     skip_rest: bool = False
+    depth: int = 0
     render_cache: dict[str, RenderContext] = field(default_factory=dict)
 
     def is_skip_rest(self) -> bool:
@@ -741,12 +760,42 @@ class RendererState:
 
 @dataclass(frozen=True)
 class M3dRenderer(RendererBase):
-    NORMALS_PROP_INDEX = 4
-    COLOR_PROP_INDEX = 0
-    ALPHA_PROP_INDEX = 3
+    # Manifold 4 reserves the first three property channels for normals.
+    NORMALS_PROP_INDEX = 0
+    COLOR_PROP_INDEX = 3
+    ALPHA_PROP_INDEX = 6
     
     state: RendererState = field(default_factory=RendererState)
     color_prop: np.ndarray = field(default_factory=lambda: np.array([0.976, 0.843, 0.173, 1.0]))
+
+    def _empty_context(self, node):
+        """Infer a skipped node's output type without rendering its subtree."""
+        name = node.OSC_API_SPEC.openscad_name
+        if name in {"square", "circle", "polygon", "text", "projection", "offset", "fill"}:
+            return RenderContextCrossSection(self)
+        if name in {"cube", "sphere", "cylinder", "polyhedron", "linear_extrude",
+                    "rotate_extrude", "surface", "minkowski"}:
+            return RenderContextManifold(self)
+        children = list(node.children()) if node.can_have_children() else []
+        enabled = [child for child in children if not child.has_modifier(DISABLE)]
+        return self._empty_context((enabled or children)[0]) if children else RenderContextManifold(self)
+
+    def _dimensional_operands(self, ops):
+        """Ignore empty type hints without removing positional Boolean operands."""
+        meaningful = [op for op in ops
+                      if any(not obj.is_empty() for obj in op.get_solids() + op.get_shells())]
+        cls = type(meaningful[0]) if meaningful else (
+            RenderContextCrossSection if any(isinstance(op, RenderContextCrossSection) for op in ops)
+            else RenderContextManifold)
+        normalized = []
+        for op in ops:
+            if type(op) is cls:
+                normalized.append(op)
+            elif any(op is item for item in meaningful):
+                raise TypeError("Cannot combine planar and spatial geometry")
+            else:
+                normalized.append(cls(self))
+        return cls, normalized
 
     def renderChildren(
         self, posc_obj: PoscRendererBase
@@ -761,12 +810,14 @@ class M3dRenderer(RendererBase):
 
         # Check for SHOW_ONLY modifier and skip rest if found.
         for child in posc_obj.children():
-            if child.has_modifier(SHOW_ONLY):
+            if child.has_modifier(SHOW_ONLY) and not child.has_modifier(DISABLE):
                 result = [child.renderObj(self)]
                 self.mark_skip_rest()
                 return result
         child_contexts = []
         for child in posc_obj.children():
+            if child.has_modifier(DISABLE):
+                continue
             child_ctxt = child.renderObj(self)
             if self.is_skip_rest():
                 return [child_ctxt]
@@ -781,10 +832,15 @@ class M3dRenderer(RendererBase):
         return self.state.is_skip_rest()
 
     def apply_debug(self, ctxt: Ctxt) -> Ctxt:
+        if isinstance(ctxt, RenderContextCrossSection):
+            return replace(ctxt, debug_regions=ctxt.solid_objs)
         solids = tuple(self._apply_alpha(0.5, solid) for solid in ctxt.get_solids())
         return replace(ctxt, solid_objs=solids)
 
     def apply_transparent(self, ctxt: Ctxt) -> Ctxt:
+        if isinstance(ctxt, RenderContextCrossSection):
+            return replace(ctxt, shell_objs=ctxt.solid_objs + ctxt.shell_objs,
+                           solid_objs=(), debug_regions=())
         new_shells = tuple(self._apply_alpha(0.5, solid) for solid in ctxt.get_solids())
         return replace(ctxt, shell_objs=new_shells + ctxt.get_shells(), solid_objs=())
 
@@ -800,7 +856,7 @@ class M3dRenderer(RendererBase):
         return set_property(manifold, [alpha], self.ALPHA_PROP_INDEX)
 
     def _apply_properties(self, manifold: m3d.Manifold) -> m3d.Manifold:
-        manifold = manifold.calculate_normals(self.NORMALS_PROP_INDEX)
+        manifold = manifold.calculate_normals()
         manifold = set_property(manifold, self.color_prop, self.COLOR_PROP_INDEX)
         return manifold
 
@@ -830,7 +886,7 @@ class M3dRenderer(RendererBase):
 
     def _sphere(self, radius: float, fn: int = 16) -> RenderContextManifold:
         return RenderContextManifold.with_manifold(
-            self, self._apply_properties(m3d.Manifold.sphere(radius=radius, circular_segments=fn))
+            self, self._apply_properties(m3d.Manifold.sphere(radius=radius, quality=fn))
         )
 
     def cylinder(
@@ -856,7 +912,7 @@ class M3dRenderer(RendererBase):
                     height=h,
                     radius_low=r_base,
                     radius_high=r_top,
-                    circular_segments=fn,
+                    quality=fn,
                     center=center,
                 )
             ),
@@ -936,11 +992,8 @@ class M3dRenderer(RendererBase):
         /// as 4 * (3 * tri + i) + j, i < 3, j < 4, representing the tangent value
         /// Mesh.triVerts[tri][i] along the CCW edge. If empty, mesh is faceted.
         std::vector<Precision> halfedgeTangent;
-        /// Tolerance for mesh simplification. When creating a Manifold, the tolerance
-        /// used will be the maximum of this and a baseline tolerance from the size of
-        /// the bounding box. Any edge shorter than tolerance may be collapsed.
-        /// Tolerance may be enlarged when floating point error accumulates.
-        Precision tolerance = 0;
+        The tolerance argument requests explicit simplification after mesh ingest.
+        Manifold 4 no longer carries an absolute tolerance on Mesh.
         """
 
         vert_properties = _make_array(vert_properties, np.float32)
@@ -948,10 +1001,24 @@ class M3dRenderer(RendererBase):
         if vert_properties is None:
             raise ValueError("vert_properties must be a numpy array")
 
+        if (vert_properties.ndim != 2 or
+                (vert_properties.shape[1] not in (3, 7) and vert_properties.shape[1] < 10)):
+            raise ValueError("Mesh vertices must contain XYZ, XYZ/RGBA, or XYZ/RGBA/normals")
         if vert_properties.shape[1] == 3:
             # Create array with right shape and fill with color values
             color_array = np.tile(self.color_prop, (vert_properties.shape[0], 1))
-            vert_properties = np.column_stack((vert_properties, color_array))
+            vert_properties = np.column_stack((vert_properties, np.zeros_like(vert_properties), color_array))
+        else:
+            # Accept the existing PythonOpenSCAD input layout: XYZ, RGBA, normals.
+            normals = (vert_properties[:, 7:10] if vert_properties.shape[1] >= 10
+                       else np.zeros((len(vert_properties), 3)))
+            vert_properties = np.column_stack((vert_properties[:, :3], normals,
+                                               vert_properties[:, 3:7], vert_properties[:, 10:]))
+
+        run_transform = _make_array(run_transform, np.float32)
+        if run_transform is not None and run_transform.shape[-2:] == (4, 3):
+            # Preserve the legacy Python binding's column-major input layout.
+            run_transform = np.ascontiguousarray(run_transform.swapaxes(-1, -2))
 
         mesh = m3d.Mesh(
             vert_properties=vert_properties,
@@ -960,14 +1027,16 @@ class M3dRenderer(RendererBase):
             merge_to_vert=merge_to_vert,
             run_index=run_index,
             run_original_id=_make_array(run_original_id, np.uint32),
-            run_transform=_make_array(run_transform, np.float32),
+            run_transform=run_transform,
             face_id=_make_array(face_id, np.uint32),
             halfedge_tangent=_make_array(halfedge_tangent, np.float32),
-            tolerance=tolerance,
         )
 
-        manifold = m3d.Manifold(mesh)
-        manifold = manifold.calculate_normals(self.NORMALS_PROP_INDEX)
+        # Manifold 3 removed these on ingest; v4 requires explicit cleanup.
+        manifold = m3d.Manifold(mesh).remove_degenerates()
+        if tolerance:
+            manifold = manifold.simplify(tolerance)
+        manifold = manifold.calculate_normals()
 
         return RenderContextManifold.with_manifold(self, manifold)
 
@@ -1040,20 +1109,17 @@ class M3dRenderer(RendererBase):
         self,
         posc_obj: PoscRendererBase,
     ) -> RenderContextManifold | RenderContextCrossSection:
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._difference(ops))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._difference(ops))
 
     def _difference(
         self, ops: list[RenderContextManifold | RenderContextCrossSection]
     ) -> RenderContextManifold | RenderContextCrossSection:
-        if len(ops) == 0:
-            raise ValueError("Must specify at least one other render context")
-
+        if not ops:
+            return RenderContextManifold(self)
+        cls, ops = self._dimensional_operands(ops)
         if len(ops) == 1:
             return ops[0]
 
-        cls = type(ops[0])
-
-        cls = type(ops[0])
         solids = tuple(chain(*(op._apply_and_merge(op.get_solids) for op in ops[1:])))
         shells = tuple(chain(*(op._apply_and_merge(op.get_shells) for op in ops[1:])))
 
@@ -1064,51 +1130,32 @@ class M3dRenderer(RendererBase):
     def union(
         self, posc_obj: PoscRendererBase
     ) -> RenderContextManifold | RenderContextCrossSection:
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._union(ops))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._union(ops))
 
-    def _union(
-        self, ops: list[RenderContextManifold | RenderContextCrossSection]
-    ) -> RenderContextManifold | RenderContextCrossSection:
-        if len(ops) == 0:
+    def _union(self, ops):
+        ops = [op for op in ops if type(op) is not RenderContext]
+        if not ops:
             return RenderContextManifold(self)
-
-        if len(ops) == 1:
-            return ops[0]
-
-        cls = type(ops[0])
-
-        solids = tuple(chain(*(op._apply_and_merge(op.get_solids) for op in ops)))
-        shells = tuple(chain(*(op._apply_and_merge(op.get_shells) for op in ops)))
-
-        return cls(self, transform_mat=IDENTITY_TRANSFORM, solid_objs=solids, shell_objs=shells)
+        cls, ops = self._dimensional_operands(ops)
+        solids = tuple(chain.from_iterable(op._apply_and_merge(op.get_solids) for op in ops))
+        shells = tuple(chain.from_iterable(op._apply_and_merge(op.get_shells) for op in ops))
+        regions = tuple(chain.from_iterable(op._world_debug_regions() for op in ops))
+        return cls(self, IDENTITY_TRANSFORM, solids, shells, regions)
 
     def intersection(
         self, posc_obj: PoscRendererBase
     ) -> RenderContextManifold | RenderContextCrossSection:
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._intersection(ops))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._intersection(ops))
 
-    def _intersection(
-        self, ops: list[RenderContextManifold | RenderContextCrossSection]
-    ) -> RenderContextManifold | RenderContextCrossSection:
-        if len(ops) == 0:
+    def _intersection(self, ops):
+        ops = [op for op in ops if type(op) is not RenderContext]
+        if not ops:
             return RenderContextManifold(self)
-
-        if len(ops) == 1:
-            return ops[0]
-
-        cls = type(ops[0])
-        solids = tuple(chain(*(op._apply_transforms(op.get_solids) for op in ops)))
-        shells = tuple(chain(*(op._apply_and_merge(op.get_shells) for op in ops)))
-
-        intersected = solids[0]
-        for solid in solids[1:]:
-            intersected = intersected ^ solid
-
-        rhs = cls(
-            self, transform_mat=IDENTITY_TRANSFORM, solid_objs=(intersected,), shell_objs=shells
-        )
-
-        return ops[0].intersect(rhs)
+        _, ops = self._dimensional_operands(ops)
+        result = ops[0].to_single_solid()
+        for op in ops[1:]:
+            result = result.intersect(op)
+        return result
 
     EXTENSION_MAP = {
         "stl": RenderContextManifold,
@@ -1157,7 +1204,7 @@ class M3dRenderer(RendererBase):
         solids = tuple(chain(*(op._apply_and_merge(op.get_solids) for op in ops)))
 
         cross_section: m3d.CrossSection = (
-            (sum(solids[1:], start=solids[0]),) if len(solids) > 1 else solids[0]
+            sum(solids[1:], start=solids[0]) if solids else m3d.CrossSection()
         )
 
         polygons = cross_section.to_polygons()
@@ -1167,9 +1214,11 @@ class M3dRenderer(RendererBase):
             if get_polygon_signed_area(polygon) > 0:
                 new_polygons.append(polygon)
 
-        return RenderContextCrossSection(
-            self, solid_objs=(m3d.CrossSection(new_polygons, fillrule=m3d.FillRule.Positive),)
-        )
+        result = m3d.CrossSection(new_polygons)
+        regions = tuple(region ^ result for op in ops for region in op._world_debug_regions())
+        shells = tuple(chain.from_iterable(op._apply_transforms(op.get_shells) for op in ops))
+        return RenderContextCrossSection(self, solid_objs=(result,), shell_objs=shells,
+                                        debug_regions=regions)
 
     def text(
         self,
@@ -1238,13 +1287,13 @@ class M3dRenderer(RendererBase):
         paths = [_make_array(path, np.uint32) for path in paths]
 
         contours = [points[path] for path in paths]
-        cross_section = m3d.CrossSection(contours, m3d.FillRule.Positive)
+        cross_section = m3d.CrossSection(contours)
         
         if cross_section.is_empty():
             # Auto-fix for AnchorSCAD Paths may be incorrectly ordered.
             # TODO: This should be explicitly requested rather than auto-fixing.
             new_contours = [c[::-1] for c in contours]
-            cross_section = m3d.CrossSection(new_contours, m3d.FillRule.Positive)
+            cross_section = m3d.CrossSection(new_contours)
 
         return RenderContextCrossSection(self, solid_objs=(cross_section,))
 
@@ -1296,28 +1345,32 @@ class M3dRenderer(RendererBase):
         fa: float,
         fs: float,
     ) -> RenderContextManifold:
-        # We need to know the radius so we can call get_fragments_from_fn_fa_fs.
-        # This means we need to get a bounding box of the context.
-        assert all(isinstance(c, RenderContextCrossSection) for c in contexts)
-        union_contexts: RenderContextCrossSection = self._union(contexts)
-        union_context: RenderContextCrossSection = union_contexts.to_single_solid()
-        min_x, min_y, max_x, max_y = union_context.get_bbox()
-        if min_x < 0:
-            if max_x > 0:
-                raise ValueError("Cannot extrude a shape that spans the Y axis.")
-            r = -min_x
-        else:
-            r = max_x
-        circular_segments = get_fragments_from_fn_fa_fs(r, fn, fa, fs)
+        ctxt = self._union(contexts).to_single_solid()
+        if not ctxt.get_solids() and not ctxt.get_shells():
+            return RenderContextManifold(self)
+        if not isinstance(ctxt, RenderContextCrossSection):
+            raise TypeError("rotate_extrude requires planar geometry")
+        all_profiles = ctxt.get_solids() + ctxt.get_shells()
+        combined = sum(all_profiles[1:], start=all_profiles[0])
+        if combined.is_empty():
+            return RenderContextManifold(self)
+        min_x, _, max_x, _ = combined.bounds()
+        if min_x < 0 < max_x:
+            raise ValueError("Cannot extrude a shape that spans the Y axis.")
+        negative = min_x < 0
+        radius = max(abs(min_x), abs(max_x))
+        fragments = get_fragments_from_fn_fa_fs(radius, fn, fa, fs)
 
-        solids = union_context.get_solids()
-        if len(solids) != 1:
-            solids = union_context._apply_and_merge(union_context.get_solids)
-        solid = solids[0]
-        manifold = solid.revolve(circular_segments, angle)
+        def revolve(profile):
+            if negative:
+                profile = profile.scale([-1, 1])
+            result = profile.revolve(fragments, angle)
+            return result.rotate([0, 0, 180]) if negative else result
 
-        rctxt = RenderContextManifold(self, solid_objs=(self._apply_properties(manifold),))
-        return rctxt
+        def source_point(point):
+            return ((-1 if negative else 1) * np.hypot(point[0], point[1]), point[2])
+
+        return self._extrude_planar(ctxt, revolve, source_point)
 
     def linear_extrude(
         self,
@@ -1349,31 +1402,73 @@ class M3dRenderer(RendererBase):
         scale: tuple[float, float] | float | None = None,
         fn: float | None = None,
     ) -> RenderContextManifold:
-        assert all(isinstance(c, RenderContextCrossSection) for c in contexts)
-        union_solids = self._union(contexts)
-        solids = union_solids._apply_and_merge(union_solids.get_solids)
-        solid = solids[0]
-        if not scale:
+        ctxt = self._union(contexts).to_single_solid()
+        if not ctxt.get_solids() and not ctxt.get_shells():
+            return RenderContextManifold(self)
+        if not isinstance(ctxt, RenderContextCrossSection):
+            raise TypeError("linear_extrude requires planar geometry")
+        if scale is None:
             scale = (1.0, 1.0)
-        if twist is None:
-            twist = 0.0
-        if slices is None:
-            slices = 16 if twist else 1
-        if twist != 0.0:
-            # Long lengths in the cross-section can cause issues with the twist.
-            # We need to split the cross-section into smaller pieces.
-            solid = self._segment_cross_section(solid, twist, slices)
-        if isinstance(scale, float):
+        elif not is_iterable(scale):
             scale = (scale, scale)
-        rctxt = RenderContextManifold(
-            self,
-            solid_objs=(self._apply_properties(solid.extrude(height, slices, -twist, scale)),),
-        )
+        twist = 0.0 if twist is None else twist
+        slices = (16 if twist else 1) if slices is None else slices
 
-        if center:
-            return rctxt.translate([0, 0, -height / 2])
-        return rctxt
-    
+        def extrude(profile):
+            if twist:
+                profile = self._segment_cross_section(profile, twist, slices)
+            return profile.extrude(height, slices, -twist, scale)
+
+        def source_point(point):
+            fraction = point[2] / height if height else 0.0
+            factors = 1 + (np.asarray(scale) - 1) * fraction
+            if np.any(np.abs(factors) < 1e-12):
+                return None  # Collapsed apex has no unique planar preimage.
+            angle = np.radians(twist * fraction)
+            c, sin = np.cos(angle), np.sin(angle)
+            return np.array([c * point[0] - sin * point[1],
+                             sin * point[0] + c * point[1]]) / factors
+
+        result = self._extrude_planar(ctxt, extrude, source_point)
+        return result.translate([0, 0, -height / 2]) if center else result
+
+    def _extrude_planar(self, ctxt, operation, source_point):
+        """Generate solid geometry once; DEBUG changes only existing vertex alpha.
+
+        Existing triangles interpolate alpha at highlight boundaries. We do not
+        split geometry for exact preview seams. Boundary queries use a small
+        expanded mask; a collapsed apex conservatively retains DEBUG alpha.
+        """
+        def merged(parts):
+            return sum(parts[1:], start=parts[0]) if parts else m3d.CrossSection()
+
+        solid = merged(ctxt.get_solids())
+        debug = merged(ctxt.debug_regions) ^ solid
+        shell = merged(ctxt.get_shells())
+
+        def build(profile, alpha=None):
+            if profile.is_empty():
+                return ()
+            manifold = self._apply_properties(operation(profile))
+            if alpha is not None:
+                manifold = self._apply_alpha(alpha, manifold)
+            return (manifold,)
+
+        solids = build(solid)
+        if solids and not debug.is_empty():
+            epsilon = 1e-6 * max(1.0, max(abs(v) for v in debug.bounds()))
+            query_region = debug.offset(epsilon)
+
+            def highlight(position, properties):
+                point = source_point(position)
+                result = np.array(properties, copy=True)
+                if point is None or query_region.winding_number([point])[0]:
+                    result[self.ALPHA_PROP_INDEX] = 0.5
+                return result
+
+            solids = (solids[0].set_properties(solids[0].num_prop(), highlight),)
+        return RenderContextManifold(self, solid_objs=solids, shell_objs=build(shell, 0.5))
+
     def _segment_cross_section(self, solid: m3d.CrossSection, twist: float, slices: int = 4) \
         -> m3d.CrossSection:
         """The cross-section is a collection of polygons. It is being extruded with twist
@@ -1408,7 +1503,7 @@ class M3dRenderer(RendererBase):
         return solid
 
     def hull(self, posc_obj: PoscRendererBase) -> RenderContextManifold | RenderContextCrossSection:
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._hull(ops))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._hull(ops))
 
     def _hull(
         self, ops: list[RenderContextManifold | RenderContextCrossSection]
@@ -1416,20 +1511,19 @@ class M3dRenderer(RendererBase):
         if not ops:
             return RenderContextManifold(self)
 
-        cls = type(ops[0])
+        cls, ops = self._dimensional_operands(ops)
 
         solids = tuple(chain(*(op._apply_and_merge(op.get_solids) for op in ops)))
         shells = tuple(chain(*(op._apply_and_merge(op.get_shells) for op in ops)))
 
         manifold_cls = cls.MANIFOLD_CLASS
-        solid_obj = manifold_cls.batch_hull(solids)
+        solid_obj = manifold_cls.batch_hull(solids) if solids else manifold_cls()
 
         if isinstance(solid_obj, m3d.Manifold):
             solid_obj = self._apply_properties(solid_obj)
 
-        return cls(
-            self, transform_mat=IDENTITY_TRANSFORM, solid_objs=(solid_obj,), shell_objs=shells
-        )
+        regions = tuple(region ^ solid_obj for op in ops for region in op._world_debug_regions())
+        return cls(self, IDENTITY_TRANSFORM, (solid_obj,), shells, regions)
 
     def minkowski(self, posc_obj: PoscRendererBase) -> RenderContextManifold:
         return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._minkowski(ops))
@@ -1438,7 +1532,7 @@ class M3dRenderer(RendererBase):
         raise NotImplementedError("minkowski is not implemented in the manifold renderer")
 
     def render(self, posc_obj: PoscRendererBase, convexity: int) -> RenderContextManifold:
-        return RenderStateCheckManifold.check(
+        return RenderStateCheck.check(
             self, posc_obj, lambda ops: self._render(ops, convexity)
         )
 
@@ -1455,13 +1549,13 @@ class M3dRenderer(RendererBase):
 
         # Drop the shells.
         result_manif: m3d.Manifold = (
-            (sum(solids[1:], start=solids[0]),) if len(solids) > 1 else solids[0]
+            sum(solids[1:], start=solids[0]) if solids else m3d.Manifold()
         )
 
         if cut:
             cross_section = result_manif.slice(0)
         else:
-            cross_section = result_manif.project()
+            cross_section = result_manif.project().simplify(1e-6)
 
         return RenderContextCrossSection(self, solid_objs=(cross_section,))
 
@@ -1492,7 +1586,7 @@ class M3dRenderer(RendererBase):
         solids = tuple(chain(*(op._apply_and_merge(op.get_solids) for op in ops)))
 
         cross_section: m3d.CrossSection = (
-            (sum(solids[1:], start=solids[0]),) if len(solids) > 1 else solids[0]
+            sum(solids[1:], start=solids[0]) if solids else m3d.CrossSection()
         )
 
         if fragnents > 1:
@@ -1501,9 +1595,14 @@ class M3dRenderer(RendererBase):
             join_type = m3d.JoinType.Square if chamfer else m3d.JoinType.Miter
 
         result_cross_section = cross_section.offset(
-            delta, join_type=join_type, circular_segments=fragnents
+            delta, join_type=join_type, quality=fragnents
         )
-        return RenderContextCrossSection(self, solid_objs=(result_cross_section,))
+        regions = tuple(region.offset(delta, join_type=join_type, quality=fragnents)
+                        for op in ops for region in op._world_debug_regions())
+        shells = tuple(shell.offset(delta, join_type=join_type, quality=fragnents)
+                       for op in ops for shell in op._apply_transforms(op.get_shells))
+        return RenderContextCrossSection(self, solid_objs=(result_cross_section,),
+                                        shell_objs=shells, debug_regions=regions)
 
     def _color_renderer(
         self, c: str | np.ndarray | list[float] | None = None, alpha: float | None = None
@@ -1518,11 +1617,14 @@ class M3dRenderer(RendererBase):
             color = COLOUR_MAP.get(c.lower())
             if color is None:
                 raise ValueError(f"Invalid color: {c}")
-            if alpha is None:
-                alpha = 1.0
-            if alpha > 1.0 or alpha < 0.0:
+            rgba = np.asarray(color, dtype=float)
+            if len(rgba) == 3:
+                rgba = np.r_[rgba, 1.0]
+            if alpha is not None:
+                rgba[3] = alpha
+            if not 0.0 <= rgba[3] <= 1.0:
                 raise ValueError("Alpha must be between 0.0 and 1.0")
-            return self.with_color(np.concatenate((color, [alpha])))
+            return self.with_color(rgba)
         elif isinstance(c, np.ndarray):
             if c.shape == (3,):
                 if alpha is None:
@@ -1555,12 +1657,12 @@ class M3dRenderer(RendererBase):
         alpha: float | None = None,
     ) -> "M3dRenderer":
         new_renderer = self._color_renderer(c, alpha)
-        return RenderStateCheckManifold.check(
+        return RenderStateCheck.check(
             new_renderer, posc_obj, lambda objs: self._union(objs)
         )
 
     def translate(self, posc_obj: PoscRendererBase, v: np.ndarray) -> 'M3dRenderer':
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._translate(ops, v))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._translate(ops, v))
 
     def _translate(self, ops: list[RenderContextCrossSection], v: np.ndarray) -> 'M3dRenderer':
         return self._union(ops).translate(v)
@@ -1568,7 +1670,7 @@ class M3dRenderer(RendererBase):
     def rotate(
         self, posc_obj: PoscRendererBase, a: float | np.ndarray, v: np.ndarray | None = None
     ) -> 'M3dRenderer':
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._rotate(ops, a, v))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._rotate(ops, a, v))
 
     def _rotate(
         self,
@@ -1579,25 +1681,25 @@ class M3dRenderer(RendererBase):
         return self._union(ops).rotate(a, v)
 
     def scale(self, posc_obj: PoscRendererBase, v: np.ndarray) -> 'M3dRenderer':
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._scale(ops, v))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._scale(ops, v))
 
     def _scale(self, ops: list[RenderContextCrossSection], v: np.ndarray) -> 'M3dRenderer':
         return self._union(ops).scale(v)
 
     def resize(self, posc_obj: PoscRendererBase, newsize: np.ndarray, auto: bool | list[bool]) -> 'M3dRenderer':
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._resize(ops, newsize, auto))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._resize(ops, newsize, auto))
 
     def _resize(self, ops: list[RenderContextCrossSection], newsize: np.ndarray, auto: bool | list[bool]) -> 'M3dRenderer':
         return self._union(ops).resize(newsize, auto)
 
     def mirror(self, posc_obj: PoscRendererBase, v: np.ndarray) -> 'M3dRenderer':
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._mirror(ops, v))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._mirror(ops, v))
 
     def _mirror(self, ops: list[RenderContextCrossSection], v: np.ndarray) -> 'M3dRenderer':
         return self._union(ops).mirror(v)
 
     def multmatrix(self, posc_obj: PoscRendererBase, m: np.ndarray) -> 'M3dRenderer':
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._multmatrix(ops, m))
+        return RenderStateCheck.check(self, posc_obj, lambda ops: self._multmatrix(ops, m))
 
     def _multmatrix(self, ops: list[RenderContextCrossSection], m: np.ndarray) -> 'M3dRenderer':
         return self._union(ops).transform(m)

@@ -890,10 +890,11 @@ class PoscBase(PoscRendererBase):
         """Returns a dictionary of the fn, fa and fs arguments."""
         args = {}
         for attr in ['fn', 'fa', 'fs']:
-            if hasattr(self, attr):
-                val = getattr(self, attr)
+            source_attr = '_' + attr
+            if hasattr(self, source_attr):
+                val = getattr(self, source_attr)
                 if val is None:
-                    val = getattr(POSC_GLOBALS, attr)
+                    val = getattr(POSC_GLOBALS, source_attr)
                 args[attr] = val
             else:
                 args[attr] = None
@@ -1397,7 +1398,9 @@ class Multmatrix(PoscParentBase):
 class Color(PoscParentBase):
     """Apply a color (only supported in OpenScad preview mode). Colors can be a 3 vector
     of values [0.0-1.0] for RGB or additionally a 4 vector if alpha is included for an
-    RGBA color. Colors can be specified as #RRGGBB and it's variants."""
+    RGBA color. OpenSCAD output also accepts #RRGGBB and its variants.
+    The Manifold backend accepts named colors and RGB/RGBA vectors; hexadecimal
+    strings are not currently parsed by that backend."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(
         'color',

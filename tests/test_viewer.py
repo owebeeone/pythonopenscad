@@ -82,6 +82,7 @@ def test_model_creation():
     # Cleanup
     model.delete()
 
+@pytest.mark.gui
 def test_viewer_creation():
     """Test Viewer creation with a model."""
     # Skip if running in CI environment
@@ -121,4 +122,4 @@ def test_viewer_creation():
         model.delete()
 
 if __name__ == "__main__":
-    pytest.main(["-v", __file__]) 
+    pytest.main(["-v", __file__])
