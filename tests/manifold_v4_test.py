@@ -79,6 +79,14 @@ def test_explicit_fragment_count_matches_scad():
     assert render(cylinder).volume() == pytest.approx(expected, rel=1e-6)
 
 
+@pytest.mark.parametrize("r1,r2", [(0, 3), (3, 0)])
+def test_cone_fragment_count_matches_scad(r1, r2):
+    cone = p.Cylinder(h=6, r1=r1, r2=r2, _fn=32)
+    assert "$fn=32" in str(cone)
+    base_area = 16 * 3**2 * np.sin(2 * np.pi / 32)
+    assert render(cone).volume() == pytest.approx(base_area * 6 / 3, rel=1e-6)
+
+
 def test_global_fragment_count(monkeypatch):
     monkeypatch.setattr(p.base.POSC_GLOBALS, '_fn', 32)
     assert p.Cylinder(h=2, r=1).get_fn_fa_fs_args()['fn'] == 32

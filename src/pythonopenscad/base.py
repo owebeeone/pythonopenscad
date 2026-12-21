@@ -1225,9 +1225,11 @@ class Cylinder(PoscBase):
         
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
         centre = True if self.center else False
+        r1, r2 = self.get_r1(), self.get_r2()
+        # Tessellate the widest circle, even when the cone starts at its tip.
         return renderer.cylinder(
-            self, self.h, self.get_r1(), self.get_r2(), 
-            fn=get_fragments_from_fn_fa_fs(self.get_r1(), **self.get_fn_fa_fs_args()),
+            self, self.h, r1, r2,
+            fn=get_fragments_from_fn_fa_fs(max(r1, r2), **self.get_fn_fa_fs_args()),
             center=centre)
 
 
