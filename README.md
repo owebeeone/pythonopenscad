@@ -109,10 +109,9 @@ If you paste this code into OpenScad you get this:
 
 ## Portable 3MF export
 
-Install Python OpenSCAD with `python -m pip install pythonopenscad`, or use
-`python -m pip install -e .` from this checkout. The writer uses
-[AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/) and XDataTrees.
-It needs neither an OpenSCAD executable nor an intermediate STL file.
+Use `write_3mf` to export a model directly to a 3MF file with named material
+regions and display colours. The writer uses [AnchorSCAD 3MF](https://pypi.org/project/anchorscad-3mf/)
+and XDataTrees. It needs neither an OpenSCAD executable nor an intermediate STL file.
 
 ### Write a two-material assembly
 
