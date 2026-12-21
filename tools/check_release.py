@@ -1,5 +1,4 @@
 """Audit distributions and test the wheel in a fresh, non-editable environment."""
-import ast
 from email.parser import BytesParser
 from importlib.metadata import version
 import json
@@ -11,11 +10,6 @@ import sys
 import tarfile
 import tempfile
 import zipfile
-
-
-def no_local_polygon_check(data):
-    polygon = next(c for c in ast.parse(data).body if isinstance(c, ast.ClassDef) and c.name == 'Polygon')
-    assert not any(isinstance(f, ast.FunctionDef) and f.name == 'check_valid' for f in polygon.body)
 
 
 def run(*command, **kwargs):
@@ -40,8 +34,6 @@ def main():
             assert not any(part in name.split('/') for part in ('.venv', '.git', '__pycache__', 'artifacts'))
             assert not name.endswith(('m3d_util.py', 'my_model.scad', 'migration-source-sha256.json', '.pyc'))
             assert b'D:\\projects\\' not in data and b'C:\\Users\\gianni' not in data, name
-            if name.endswith('pythonopenscad/base.py'):
-                no_local_polygon_check(data)
     with zipfile.ZipFile(wheel) as archive:
         name, = [n for n in archive.namelist() if n.endswith('.dist-info/METADATA')]
         metadata = BytesParser().parsebytes(archive.read(name))

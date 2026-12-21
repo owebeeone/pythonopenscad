@@ -17,13 +17,10 @@ gearu plan 2.3.0 --repo artifacts/release-review/candidate
 
 The snapshot has the original Git history and a local preparation commit;
 the workzone root/member indexes and HEADs are unchanged. Only tracked files
-and an explicit list of release additions are copied. The known local
-`Polygon.check_valid` experiment is omitted only in the snapshot, guarded by
-its content hash. The unfinished untracked `m3d_util.py` and generated
+and an explicit list of release additions are copied. The unfinished untracked `m3d_util.py` and generated
 `my_model.scad` are not copied, and build exclusions protect both distributions.
 The root migration audit, environment and workzone scripts are outside package
-scope. `release.patch` is the complete reviewable release change;
-`excluded-local-polygon.patch` preserves the omitted experiment separately.
+scope. `release.patch` contains the complete reviewable release change.
 
 From the clean snapshot, run the exact checks listed by Gearu:
 

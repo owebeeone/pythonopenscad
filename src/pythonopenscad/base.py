@@ -1653,10 +1653,17 @@ class Square(PoscBase):
         return renderer.square(self, self.size, self.center)
 
 
+def _polygon_index(value):
+    # Validate before conversion so a fractional index cannot select another point.
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise TypeError('paths must contain integer point indices')
+    return int(value)
+
+
 @apply_posc_attributes
 class Polygon(PoscBase):
     """Creates a polygon 2D shape (with optional holes).
-    If paths is not provided, one is constructed by generating a sequence 0,,N-1 where N
+    If paths is not provided, one is constructed by generating a sequence 0 to N-1 where N
     is the number of points provided.
     """
 
@@ -1671,7 +1678,7 @@ class Polygon(PoscBase):
             ),
             Arg(
                 'paths',
-                list_of(list_of(int, len_min_max=(None, None)), len_min_max=(None, None)),
+                list_of(list_of(_polygon_index, len_min_max=(None, None)), len_min_max=(None, None)),
                 None,
                 'A list of paths which are a list of indexes into the points collection.',
             ),
@@ -1682,7 +1689,20 @@ class Polygon(PoscBase):
         OPEN_SCAD_URL_TAIL_2D,
         'Polygons',
     )
-    
+
+    def check_valid(self):
+        super().check_valid()
+        if self.points is None:
+            raise RequiredParameterNotProvided('"points" is required and not provided')
+        count = len(self.points)
+        if count < 3:
+            raise TypeError('points must contain at least 3 points')
+        for path in self.paths or ():
+            if len(path) < 3:
+                raise TypeError('paths must each contain at least 3 indices')
+            if any(index < 0 or index >= count for index in path):
+                raise TypeError(f'paths indices must be between 0 and {count - 1}')
+
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
         return renderer.polygon(self, self.points, self.paths, self.convexity)
 
