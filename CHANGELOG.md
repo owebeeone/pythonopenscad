@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.4.0
+
+- Use the wider cone radius when determining Manifold tessellation.
 
 - Added `generate_resources()` for shared PNG, STL and 3MF rendering and optional
   SCAD output. Windows PNG generation uses a windowless OpenGL bitmap.
