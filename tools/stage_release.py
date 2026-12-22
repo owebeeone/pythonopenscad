@@ -8,6 +8,8 @@ import shutil
 import subprocess
 
 NEW_FILES = (
+    'src/pythonopenscad/resources.py', 'src/pythonopenscad/viewer/_bitmap.py',
+    'tests/resources_test.py', 'tests/minkowski_test.py', 'tests/stl_import_test.py',
     'AGENTS.md', 'RELEASE.md', 'CHANGELOG.md', 'MANIFOLD4.md', 'gearu.toml',
     'tools/stage_release.py', 'tools/check_release.py',
     'tests/conftest.py', 'tests/manifold_v4_test.py', 'tests/primitive_gallery_test.py',

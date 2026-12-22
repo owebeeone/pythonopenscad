@@ -131,7 +131,10 @@ try:
 except ImportError:
     HAS_VIEWER = False
 
+from .resources import generate_resources
+
 __all__ = [
+    "generate_resources",
     "Arg",
     "BACKGROUND",
     "BASE_MODIFIERS",

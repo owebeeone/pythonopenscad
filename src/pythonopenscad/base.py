@@ -1885,7 +1885,8 @@ class Intersection(PoscParentBase):
 class Import(PoscBase):
     """Import a file as 3D or 2D shapes.
     SVG and DXF files generate 2D shapes.
-    STL, OFF, AMF and 3MF files generate 3D shapes."""
+    STL, OFF, AMF and 3MF files generate 3D shapes in OpenSCAD.
+    The direct Manifold renderer accepts ASCII and binary STL files."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(
         'import',
@@ -1894,7 +1895,7 @@ class Import(PoscBase):
                 'file',
                 str_strict,
                 None,
-                'The filename to import. Relative path names are relative to the script location.',
+                'Relative to the SCAD file in OpenSCAD or the working directory in Manifold.',
             ),
             Arg(
                 'convexity', int, None, 'A convexity value used for preview mode to aid rendering.'

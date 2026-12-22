@@ -774,7 +774,7 @@ class M3dRenderer(RendererBase):
         if name in {"square", "circle", "polygon", "text", "projection", "offset", "fill"}:
             return RenderContextCrossSection(self)
         if name in {"cube", "sphere", "cylinder", "polyhedron", "linear_extrude",
-                    "rotate_extrude", "surface", "minkowski"}:
+                    "rotate_extrude", "surface"}:
             return RenderContextManifold(self)
         children = list(node.children()) if node.can_have_children() else []
         enabled = [child for child in children if not child.has_modifier(DISABLE)]
@@ -1169,19 +1169,41 @@ class M3dRenderer(RendererBase):
     def import_file(
         self, posc_obj: PoscRendererBase, file: str, layer: str, convexity: int
     ) -> RenderContextManifold | RenderContextCrossSection:
-        suffix = Path(file).suffix.lower()
-        cls = self.EXTENSION_MAP.get(suffix)
+        suffix = Path(file).suffix.lower().lstrip(".") if file else ""
+        check = (RenderStateCheckCrossSection if self.EXTENSION_MAP.get(suffix)
+                 is RenderContextCrossSection else RenderStateCheckManifold)
+        return check.check(self, posc_obj, lambda: self._import_file(file, layer, convexity))
 
-        func = lambda: self._import_file(file, layer, convexity)
-        if cls is RenderContextManifold:
-            return RenderStateCheckManifold.check(self, posc_obj, func)
-        elif cls is RenderContextCrossSection:
-            return RenderStateCheckCrossSection.check(self, posc_obj, func)
+    def _import_file(self, file: str, layer: str, convexity: int) -> RenderContextManifold:
+        # Layer selects DXF geometry and convexity affects OpenSCAD preview only.
+        if not file:
+            raise ValueError("Import requires a filename")
+        if Path(file).suffix.lower() != ".stl":
+            raise NotImplementedError(f"Manifold import supports only STL files: {file}")
 
-    def _import_file(
-        self, file: str, layer: str, convexity: int
-    ) -> RenderContextManifold | RenderContextCrossSection:
-        raise NotImplementedError("import_file is not implemented")
+        try:
+            blocks = [part.vectors for part in mesh.Mesh.from_multi_file(
+                file, calculate_normals=False
+            ) if len(part.vectors)]
+        except (AssertionError, ValueError, RuntimeError) as exc:
+            raise ValueError(f"Invalid STL {file}: {exc}") from exc
+        if not blocks:
+            raise ValueError(f"Empty STL: {file}")
+
+        # STL repeats coordinates per face. Index exact matches without rounding
+        # or changing winding, then use the normal Manifold mesh ingest path.
+        points = np.concatenate(blocks).reshape(-1, 3)
+        if not np.isfinite(points).all():
+            raise ValueError(f"Non-finite coordinates in STL: {file}")
+        vertices, indices = np.unique(points, axis=0, return_inverse=True)
+        try:
+            context = self._mesh(vertices, indices.reshape(-1, 3).astype(np.uint32))
+        except m3d.ManifoldError as exc:
+            raise ValueError(f"STL must form a closed manifold: {file} ({exc})") from exc
+        solid = context.get_solid_manifold()
+        if solid.status() != m3d.Error.NoError or solid.is_empty():
+            raise ValueError(f"STL must form a closed manifold: {file} ({solid.status()})")
+        return context
 
     def surface(
         self, posc_obj: PoscRendererBase, file: str, center: bool, invert: bool, convexity: int
@@ -1525,11 +1547,46 @@ class M3dRenderer(RendererBase):
         regions = tuple(region ^ solid_obj for op in ops for region in op._world_debug_regions())
         return cls(self, IDENTITY_TRANSFORM, (solid_obj,), shells, regions)
 
-    def minkowski(self, posc_obj: PoscRendererBase) -> RenderContextManifold:
-        return RenderStateCheckManifold.check(self, posc_obj, lambda ops: self._minkowski(ops))
+    def minkowski(
+        self, posc_obj: PoscRendererBase
+    ) -> RenderContextManifold | RenderContextCrossSection:
+        return RenderStateCheck.check(self, posc_obj, self._minkowski)
 
-    def _minkowski(self, ops: list[RenderContextManifold]) -> RenderContextManifold:
-        raise NotImplementedError("minkowski is not implemented in the manifold renderer")
+    def _minkowski(
+        self, ops: list[RenderContextManifold | RenderContextCrossSection]
+    ) -> RenderContextManifold | RenderContextCrossSection:
+        cls, ops = self._dimensional_operands(ops)
+        # A union child is one operand. Keep preview shells out of the sum.
+        shells = tuple(shell for op in ops for shell in op._apply_and_merge(op.get_shells))
+        if cls is RenderContextCrossSection:
+            profiles = [profile for op in ops for profile in op._apply_and_merge(op.get_solids)]
+            if not profiles or any(profile.is_empty() for profile in profiles):
+                return RenderContextCrossSection(self, shell_objs=shells)
+
+            profile = profiles[0]
+            if len(profiles) > 1:
+                # (A x [0,1]) + (B x [0,1]) = (A + B) x [0,2].
+                # Slice halfway through the summed height, away from both caps.
+                prism = profile.extrude(1)
+                for other in profiles[1:]:
+                    prism = prism.minkowski_sum(other.extrude(1))
+                if prism.status() != m3d.Error.NoError:
+                    raise ValueError(f"2D Minkowski sum failed: {prism.status()}")
+                profile = prism.slice(len(profiles) / 2)
+
+            regions = tuple(region ^ profile for op in ops for region in op._world_debug_regions())
+            return RenderContextCrossSection(self, solid_objs=(profile,), shell_objs=shells,
+                                             debug_regions=regions)
+
+        solids = [op.get_solid_manifold() for op in ops if op.get_solids()]
+        if len(solids) < 2:
+            return RenderContextManifold(self, solid_objs=tuple(solids), shell_objs=shells)
+
+        result = solids[0]
+        for operand in solids[1:]:
+            result = result.minkowski_sum(operand)
+        return RenderContextManifold(self, solid_objs=(self._apply_properties(result),),
+                                     shell_objs=shells)
 
     def render(self, posc_obj: PoscRendererBase, convexity: int) -> RenderContextManifold:
         return RenderStateCheck.check(

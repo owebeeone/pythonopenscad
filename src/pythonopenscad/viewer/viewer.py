@@ -108,6 +108,8 @@ class Viewer(ViewerBase):
      - - Zoom out (keyboard alternative to mouse wheel)
     """
 
+    hidden: bool = dtfield(default=False, kw_only=True)
+
     # Static window registry to handle GLUT callbacks
     _instances: ClassVar[Dict[int, "Viewer"]] = {}
     _initialized: ClassVar[bool] = False
@@ -357,7 +359,12 @@ class Viewer(ViewerBase):
 
         # Create window
         glut.glutInitWindowSize(self.width, self.height)
+        if self.hidden:
+            glut.glutInitWindowPosition(-10000, -10000)
         self.window_id = glut.glutCreateWindow(self.title.encode())
+        if self.hidden:
+            glut.glutHideWindow()
+            glut.glutInitWindowPosition(-1, -1)
 
         # Make sure we're operating on the correct window
         glut.glutSetWindow(self.window_id)
@@ -1008,7 +1015,7 @@ class Viewer(ViewerBase):
             print(f"OpenGL {self.gl_ctx.opengl_version} | {self._get_rendering_status()}")
             self._status_printed = True
 
-    def _display_callback(self):
+    def _display_callback(self, *, offscreen=False):
         """GLUT display callback."""
         try:
             # Print status once when rendering starts
@@ -1183,6 +1190,8 @@ class Viewer(ViewerBase):
                 self._draw_bounding_box()
 
             except Exception:
+                if offscreen:
+                    raise
                 rendering_success = False
 
             # If normal rendering failed, use appropriate fallback
@@ -1198,10 +1207,12 @@ class Viewer(ViewerBase):
             if self.show_axes:
                 self.axes_renderer.draw(self)
 
-            # Swap buffers
-            glut.glutSwapBuffers()
+            if not offscreen:
+                glut.glutSwapBuffers()
 
         except Exception:
+            if offscreen:
+                raise
             # Try a final fallback
             try:
                 gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
@@ -2050,16 +2061,8 @@ class Viewer(ViewerBase):
             original_viewport = gl.glGetIntegerv(gl.GL_VIEWPORT)
             gl.glViewport(0, 0, self.width, self.height)
 
-            # Clear and render
-            gl.glClearColor(*self.background_color)
-            gl.glClear(gl.GL_COLOR_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
-
-            # Set up view
-            self._setup_view()
-
-            # Render models (simplified version of display callback)
-            for model in self.models:
-                model.draw()
+            # Use the same shaders, lighting and visibility as the interactive view.
+            self._display_callback(offscreen=True)
 
             # Read pixels
             buffer = gl.glReadPixels(0, 0, self.width, self.height, gl.GL_RGB, gl.GL_UNSIGNED_BYTE)

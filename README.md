@@ -107,6 +107,59 @@ If you paste this code into OpenScad you get this:
 
 ![OpenScad example](assets/text_example.png)
 
+## Generate files from one model
+
+```python
+from pythonopenscad import Cube, generate_resources
+
+model = Cube([20, 12, 5])
+written = generate_resources(
+    model,
+    scad="part.scad",
+    stl="part.stl",
+    three_mf="part.3mf",
+    png="part.png",
+    width=800, height=600, axes=True,
+)
+```
+
+Pass only the filenames you need. A SCAD-only request skips mesh generation.
+PNG, STL and 3MF reuse one evaluation of the 3D model. PNG includes reference
+geometry, STL merges printable regions and 3MF keeps materials separate.
+The returned dictionary maps generated formats to paths. Empty and
+reference-only models skip printable files and leave existing files untouched.
+
+Use `axes=False` to hide the graduated axes. The image dimensions are in pixels.
+
+## Rendering by platform
+
+For automated builds on **Windows, Linux and macOS**, you can generate SCAD,
+STL and 3MF files without a display or the OpenSCAD executable. Omit `png`
+to skip graphics setup entirely.
+
+```python
+from pythonopenscad import Cube, generate_resources
+
+generate_resources(Cube(10), stl="cube.stl", three_mf="cube.3mf")
+```
+
+For PNG previews, `generate_resources` manages the graphics context. The
+same settings apply when AnchorSCAD Runner calls it.
+
+| Platform | How `generate_resources(..., png=...)` renders | Display needed? |
+| --- | --- | --- |
+| Windows | OpenGL draws directly into a bitmap in memory. No window is created. | No |
+| Linux | The viewer creates a hidden GLUT window. | Yes |
+| macOS | The viewer creates a hidden GLUT window. | Yes |
+
+For interactive viewing, use `posc_main` with `--view` on a graphical desktop.
+The `posc_main --png --no-view` path also creates a viewer window for capture
+and closes it afterwards. For windowless PNGs on Windows, use
+`generate_resources` directly.
+
+[Windowless Linux and macOS experiments](MANIFOLD4.md#windowless-png-experiments)
+describe the tested alternatives. Neither is selectable in the current API.
+
 ## Portable 3MF export
 
 Python OpenSCAD can export a **multi-material object as one portable 3MF file**.
@@ -279,7 +332,10 @@ The best things come for free. You're free to use your favorite Python IDE and g
 * Supports both [OpenPyScad](https://github.com/taxpon/openpyscad) and [SolidPython](https://github.com/SolidCode/SolidPython) APIs for generating OpenScad code. Some differences exist between them in how the final model looks.
 
 * **New:** Direct mesh generation using the [manifold3d](https://github.com/elalish/manifold) backend, allowing export to formats like STL without requiring OpenSCAD.
-    * Note: The manifold3d backend currently does not implement `minkowski()`, `import()`, or `surface()`.
+    * **Hull and Minkowski** both run directly in Manifold for 2D profiles and 3D solids. Use `Hull()` to enclose the inputs in a convex shape or `Minkowski()` to sum them. All inputs to one operation must have the same dimension.
+    * You can extrude a 2D result directly. For example, `Minkowski()(Square([10, 2]), Circle(r=2)).linear_extrude(height=3)` makes a rounded bar. See the [Hull](examples/gists_csg/README.md#hull) and [Minkowski](examples/gists_csg/README.md#minkowski) examples.
+    * **STL import** reads binary and ASCII STL files, including multiple ASCII solids. For example, `Import("bracket.stl").translate([10, 0, 0])` places an existing mesh in a model. Use a closed, consistently wound mesh. Coordinates are used as stored, without unit conversion. Relative paths resolve from the Python process's working directory during direct rendering.
+    * Use the OpenSCAD executable for other import formats, including SVG and DXF, and for `surface()`.
 
 * **New:** Includes a simple viewer and a `posc_main` helper function to quickly view models from your scripts (see `pythonopenscad/posc_main.py` and `pythonopenscad/examples/primitive_viewer_example.py`).
 

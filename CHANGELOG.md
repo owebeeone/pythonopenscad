@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Added `generate_resources()` for shared PNG, STL and 3MF rendering and optional
+  SCAD output. Windows PNG generation uses a windowless OpenGL bitmap.
+
+- Added direct STL import through Manifold for ASCII and binary meshes.
+
+- Added 2D and 3D Minkowski sums to the Manifold renderer alongside its
+  existing 2D and 3D convex hull support.
+
 ## 2.3.1
 
 - Validate polygon outlines and holes before rendering. Missing or too few points,

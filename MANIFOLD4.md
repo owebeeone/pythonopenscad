@@ -1,5 +1,40 @@
 # Manifold 4 compatibility and remaining API gaps
 
+## Hull and Minkowski in the current source
+
+Both operations run in Manifold without launching OpenSCAD. Use all 2D
+profiles or all 3D solids in a single operation.
+
+| Operation | 2D profiles | 3D solids |
+| --- | --- | --- |
+| `Hull()` | `CrossSection.batch_hull` | `Manifold.batch_hull` |
+| `Minkowski()` | Extrude each profile to unit height, sum the solids and slice at mid-height | Combine successive operands with `Manifold.minkowski_sum` |
+
+The 2D sum returns a cross-section that can be used in further 2D operations
+or extruded. Holes can shrink or close, and separate islands can merge.
+Complex concave sums can be slow. The direct renderer accepts ASCII and binary STL files. Use the
+OpenSCAD executable for other import formats and `surface()`.
+
+## Windowless PNG experiments
+
+See [Rendering by platform](README.md#rendering-by-platform) for current user
+options. These experiments reused the Windows bitmap drawing function with
+a different OpenGL context. They did not exercise the Linux or macOS dispatch
+in `generate_resources`.
+
+- **Linux** — Mesa EGL on a surfaceless platform with a pbuffer rendered the
+  coloured model with and without axes under Ubuntu on WSL. Both display
+  variables were unset. This used llvmpipe software rendering. The current
+  lighting, matrix and axis calls need desktop OpenGL compatibility functions.
+- **macOS** — An Apple Silicon Mac rendered both images with a legacy CGL
+  context and an offscreen framebuffer. The driver reported software vertex
+  processing for dashed lines. The graduated axes remained visible.
+
+These probes establish that the drawing code can run without GLUT windows
+in the tested environments. They do not establish support on every driver.
+
+## Original compatibility assessment
+
 Assessed against Manifold 4.0.0 and Python OpenSCAD 2.3.0. This is a compatibility
 release, not a claim that every new backend API has an OpenSCAD-style wrapper.
 

@@ -241,12 +241,9 @@ class AxesRenderer:
             steps_per_major_grad = 2 # Use 2 steps per major interval (e.g., 0 to 10, spaced by 5)
             mid_step_index = None    # No intermediate tick needed
 
-        # Determine the dynamic world-space extent based on screen diagonal and factor.
-        dynamic_axis_extent_ws = screen_context.get_scene_diagonal_ws() * self.factor / 2
-
-        # Calculate how many intervals fit in half the extent.
-        num_intervals_half_axis = (int(dynamic_axis_extent_ws // grad_spacing_ws) // 2)
-        curr_pos = 0 #-(num_intervals_half_axis * grad_spacing_ws)
+        # Match draw_axes: this is already the distance from the origin to one end.
+        half_length = screen_context.get_scene_diagonal_ws() * self.factor / 2
+        num_intervals_half_axis = int(half_length / grad_spacing_ws)
 
         gl.glLineWidth(self.grad_line_width_px)
         # Loop through calculated number of intervals for both negative and positive sides.
