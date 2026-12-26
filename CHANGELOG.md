@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.0
 
 - Added `RenderSession`, which shares repeated shapes between renders of related
   models. Repeated shapes within one model are now also built only once.
