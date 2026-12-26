@@ -198,3 +198,16 @@ def test_shared_cutter_is_built_once(monkeypatch):
     built.clear()
     assert volume(cut(share(cutter()))) == expected
     assert len(built) == 1
+
+
+def test_share_a_2d_shape():
+    def solid(cutter):
+        return p.Linear_Extrude(height=2)(p.Difference()(p.Square(4), cutter))
+
+    def volume(model):
+        return sum(solid.volume() for _, _, solid in export_regions(model))
+
+    def cutter():
+        return p.Union()(p.Circle(1), p.Circle(.5))
+
+    assert volume(solid(share(cutter()))) == volume(solid(cutter())) < 32

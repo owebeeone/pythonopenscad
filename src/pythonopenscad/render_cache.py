@@ -77,7 +77,7 @@ class RenderCache:
         key = (shape_id, type(renderer), np.asarray(renderer.color_prop, dtype=float).tobytes())
         if key not in self._results:
             result = self._results[key] = shape.renderObj(renderer)
-            if shared:
+            if shared and hasattr(result, "get_solid_manifold"):  # Not a 2D shape.
                 result.get_solid_manifold().status()  # Evaluates it now.
         return self._results[key]
 
