@@ -5,21 +5,22 @@ import sys
 import manifold3d as m3d
 
 from .m3dapi import manifold_to_stl
+from .components import model_ontology
 from .materials import export_regions
 
 
-def generate_resources(model, *, png=None, stl=None, three_mf=None, scad=None,
+def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, scad=None,
                      width=800, height=600, axes=True, template=None,
                      filament_by_material=None, match_colors=False, slicer_references=False, session=None):
     """Write selected outputs and return the paths written, keyed by argument name.
 
     SCAD alone needs no mesh. STL combines printable solids, 3MF preserves
-    material regions, and PNG includes references. Empty or reference-only
+    material regions, and PNG and GLB include references. Empty or reference-only
     models skip both printable formats and leave their destinations untouched.
     To write related models faster, render them through one ``RenderSession``.
     """
     paths = {key: Path(value) for key, value in
-             (("scad", scad), ("stl", stl), ("three_mf", three_mf), ("png", png))
+             (("scad", scad), ("stl", stl), ("three_mf", three_mf), ("glb", glb), ("png", png))
              if value is not None}
     if not paths:
         raise ValueError("Specify at least one output path")
@@ -40,6 +41,8 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, scad=None,
     if not printable:
         paths.pop("stl", None)
         paths.pop("three_mf", None)
+    if not regions:
+        paths.pop("glb", None)
     if "stl" in paths:
         solid = sum(printable[1:], start=printable[0])
         if solid.status() != m3d.Error.NoError or solid.is_empty():
@@ -49,7 +52,12 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, scad=None,
         from .threemf import write_3mf_regions
         write_3mf_regions(regions, paths["three_mf"], name=model.getMetadataName() or "Model",
                           template=template, filament_by_material=filament_by_material,
-                          match_colors=match_colors, slicer_references=slicer_references)
+                          match_colors=match_colors, slicer_references=slicer_references,
+                          ontology=model_ontology(model))
+    if "glb" in paths:
+        from .glb import write_glb_regions
+        write_glb_regions(regions, paths["glb"], name=model.getMetadataName() or "Model",
+                          ontology=model_ontology(model))
     if "png" in paths:
         _write_png(regions, paths["png"], width, height, axes)
     return paths

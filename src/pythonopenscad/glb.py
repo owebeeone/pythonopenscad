@@ -1,0 +1,146 @@
+"""Write models as GLB, the binary form of glTF 2.0, for viewing.
+
+A GLB file is a short header, a JSON description and the raw mesh data. Each
+component is a node that holds its materials. Component ids, labels and data
+are in the ``extras`` of its node, and the ontology in those of the scene.
+"""
+import json
+import struct
+
+import numpy as np
+
+from .components import annotations, describe, model_ontology
+from .materials import export_regions
+
+FORMAT = "anchorscad.components/1"
+_DEFAULT_COLOUR = (0xB0 / 255,) * 3 + (1.0,)
+_FLOAT, _UINT32 = 5126, 5125
+_VERTICES, _INDICES = 34962, 34963
+# glTF is in metres with +Y up. Models are in millimetres with +Z up.
+_TO_GLTF = [.001, 0, 0, 0, 0, 0, -.001, 0, 0, .001, 0, 0, 0, 0, 0, 1]
+
+
+def write_glb(model, filename):
+    """Write a model with its materials, colours, components and ontology."""
+    write_glb_regions(export_regions(model), filename, name=model.getMetadataName() or "Model",
+                      ontology=model_ontology(model))
+
+
+def write_glb_regions(rendered, filename, *, name="Model", ontology=None):
+    """Write the result of ``export_regions`` without rendering again."""
+    rendered = list(rendered)
+    if not rendered:
+        raise ValueError("No geometry for GLB export")
+    known = annotations(rendered, ontology) or {}
+    writer = _Writer()
+    top, components = [], {}
+    for region in rendered:
+        material, printable, solid = region
+        node = {"name": material or "Unassigned", "mesh": writer.mesh(material, solid.to_mesh64())}
+        if not printable:
+            node["extras"] = {"printable": False}
+        index = writer.add("nodes", node)
+        component = getattr(region, "component", None)
+        if component is None:
+            top.append(index)
+            continue
+        if component.id not in components:
+            components[component.id] = {
+                "name": component.label or component.id, "children": [],
+                "extras": {"component": component.id, **describe(component)}}
+            top.append(writer.add("nodes", components[component.id]))
+        components[component.id]["children"].append(index)
+    root = writer.add("nodes", {"name": name, "matrix": _TO_GLTF, "children": top})
+    scene = {"name": name, "nodes": [root]}
+    if known:
+        extras = {"format": FORMAT}
+        if "ontology" in known:
+            extras["ontology"] = known["ontology"]
+        scene["extras"] = {"anchorscad": extras}
+    data = writer.finish(scene)
+    with open(filename, "wb") as stream:
+        stream.write(data)
+
+
+def _linear(srgb):
+    """glTF stores colours as linear light."""
+    srgb = np.asarray(srgb, dtype=float)
+    return np.where(srgb <= .04045, srgb / 12.92, ((srgb + .055) / 1.055) ** 2.4)
+
+
+class _Writer:
+    def __init__(self):
+        self.document = {"asset": {"version": "2.0", "generator": "PythonOpenSCAD"}}
+        self.chunks = []
+        self.size = 0
+        self.materials = {}
+
+    def add(self, kind, value):
+        items = self.document.setdefault(kind, [])
+        items.append(value)
+        return len(items) - 1
+
+    def accessor(self, array, component, target, **extra):
+        # Every value written is 4 bytes, so each view starts aligned.
+        data = array.astype("<f4" if component == _FLOAT else "<u4").tobytes()
+        view = self.add("bufferViews", {
+            "buffer": 0, "byteOffset": self.size, "byteLength": len(data), "target": target})
+        self.chunks.append(data)
+        self.size += len(data)
+        kind = "SCALAR" if array.ndim == 1 else f"VEC{array.shape[1]}"
+        return self.add("accessors", {
+            "bufferView": view, "componentType": component, "count": len(array), "type": kind, **extra})
+
+    def material(self, name, colour, translucent):
+        key = name, colour, translucent
+        if key not in self.materials:
+            value = {"name": name or "Unassigned", "pbrMetallicRoughness": {
+                "baseColorFactor": list(colour), "metallicFactor": 0.0, "roughnessFactor": 0.6}}
+            if translucent:
+                value["alphaMode"] = "BLEND"
+            self.materials[key] = self.add("materials", value)
+        return self.materials[key]
+
+    def mesh(self, name, mesh):
+        points, triangles = mesh.vert_properties[:, :3], mesh.tri_verts
+        attributes = {}
+        colour = _DEFAULT_COLOUR
+        varying = None
+        translucent = False
+        if mesh.vert_properties.shape[1] >= 10:
+            values = np.clip(mesh.vert_properties[:, 6:10], 0, 1)
+            translucent = bool(values[:, 3].min() < 1)
+            if np.ptp(values, axis=0).max() < 1e-6:
+                colour = tuple(values[0].tolist())
+            else:
+                colour, varying = (1.0,) * 4, values
+        if varying is None:
+            colour = tuple(np.round(_linear(colour[:3]), 6).tolist()) + (round(colour[3], 6),)
+            # Rejoin vertices that Manifold split for their properties.
+            joined = np.arange(len(points))
+            joined[mesh.merge_from_vert] = joined[mesh.merge_to_vert]
+            used, triangles = np.unique(joined[triangles], return_inverse=True)
+            points = points[used]
+        else:
+            attributes["COLOR_0"] = self.accessor(
+                np.column_stack((_linear(varying[:, :3]), varying[:, 3])), _FLOAT, _VERTICES)
+        points = points.astype(np.float32)
+        # Bounds are required, and must be those of the stored values.
+        attributes["POSITION"] = self.accessor(points, _FLOAT, _VERTICES,
+                                               min=points.min(axis=0).tolist(), max=points.max(axis=0).tolist())
+        # Without normals, viewers must shade each face flat, which suits CAD models.
+        indices = self.accessor(np.asarray(triangles).ravel(), _UINT32, _INDICES)
+        return self.add("meshes", {"primitives": [{
+            "attributes": attributes, "indices": indices,
+            "material": self.material(name, colour, translucent)}]})
+
+    def finish(self, scene):
+        self.document.update(scene=0, scenes=[scene], buffers=[{"byteLength": self.size}])
+        text = json.dumps(self.document, ensure_ascii=False, allow_nan=False,
+                          separators=(",", ":")).encode()
+        text += b" " * (-len(text) % 4)
+        body = b"".join(self.chunks)
+        return b"".join((
+            struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(text) + 8 + len(body)),
+            struct.pack("<I4s", len(text), b"JSON"), text,
+            struct.pack("<I4s", len(body), b"BIN\0"), body))

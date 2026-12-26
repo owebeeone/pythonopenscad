@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from .base import LazyUnion
+from .components import Component
 from .m3dapi import RenderContextManifold
 from .modifier import DISABLE, SHOW_ONLY, TRANSPARENT
 from .session import RenderSession
@@ -12,6 +13,20 @@ class Material:
     """Optional descriptor for standalone Python OpenSCAD models."""
     name: str
     physical: bool = True
+    component: Component | None = None
+
+
+class ExportRegion(tuple):
+    """A region's material name, whether it is printable, and its solid.
+
+    ``component`` is separate so that the three values unpack as they always have.
+    """
+    component: Component | None
+
+    def __new__(cls, material, printable, solid, component=None):
+        region = super().__new__(cls, (material, printable, solid))
+        region.component = component
+        return region
 
 
 def _has_selection(node):
@@ -39,7 +54,8 @@ def _materials(node):
     elif callable(getattr(descriptor, "get_material", None)):
         # AnchorSCAD PartMaterial, without importing AnchorSCAD.
         material = descriptor.get_material()
-        yield Material(material.name, getattr(getattr(material, "kind", None), "physical", True))
+        yield Material(material.name, getattr(getattr(material, "kind", None), "physical", True),
+                       getattr(descriptor, "component", None))
     else:
         for child in _visible_children(node):
             yield from _materials(child)
@@ -61,7 +77,7 @@ def _regions(model, session, *, exporting):
     for child in children:
         materials = set(_materials(child))
         if exporting and len(materials) > 1:
-            raise ValueError("Use separate LazyUnion children for distinct materials")
+            raise ValueError("Use separate LazyUnion children for distinct materials and components")
         context = session.render(child)
         if exporting and not isinstance(context, RenderContextManifold):
             raise ValueError("3MF export requires 3D solids")
@@ -84,4 +100,5 @@ def export_regions(model, *, session=None):
             solids.append(context.get_shell_manifold())
         for solid in solids:
             if not solid.is_empty():
-                yield material.name if material else None, physical, solid
+                yield ExportRegion(material.name if material else None, physical, solid,
+                                   material.component if material else None)

@@ -131,6 +131,34 @@ reference-only models skip printable files and leave existing files untouched.
 
 Use `axes=False` to hide the graduated axes. The image dimensions are in pixels.
 
+## Labelled components and GLB
+
+GLB files are for viewing. Many 3D viewers and Blender open them, and they keep
+materials and colours. To identify things in a model, give each region a
+`Component`. An `Ontology` says what the names mean, as links from a name to a
+broader one. A name can have several broader ones.
+
+```python
+from pythonopenscad import Component, Cube, LazyUnion, Ontology, generate_resources
+from pythonopenscad.materials import Material
+
+c1 = Component("power/C1", "C1", {"value": "100nF"})
+model = LazyUnion()(
+    Cube([2, 1, 1]).setDescriptor(Material("ceramic", component=c1)),
+    Cube([20, 20, 1]).translate([0, 0, -1]).setDescriptor(Material("board")),
+)
+model.setDescriptor(Ontology((
+    ("power/C1", "decoupling"), ("power/C1", "ceramic capacitor"),
+    ("ceramic capacitor", "capacitor"))))
+generate_resources(model, glb="board.glb", three_mf="board.3mf")
+```
+
+In GLB, each component is a node with its id, label and data in `extras`. The
+ontology is in the `extras` of the scene, under `anchorscad`. In 3MF, each
+component is an object that holds its materials.
+`anchorscad_lib.threemf.read_annotations` reads the rest back. Orca project
+templates don't store components.
+
 ## Rendering by platform
 
 For automated builds on **Windows, Linux and macOS**, you can generate SCAD,

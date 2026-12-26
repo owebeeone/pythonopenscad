@@ -162,6 +162,8 @@ class PoscMainRunner:
         add_bool_arg(parser, "solids", "Only process solid geometry (ignore shells/debug geometry).", default=False)
 
         # --- Actions ---
+        parser.add_argument("--glb", action="store_true",
+                            help="Export materials, colours and components to GLB, for viewing.")
         parser.add_argument("--3mf", dest="three_mf", action="store_true",
                             help="Export aligned material meshes to 3MF.")
         parser.add_argument("--slicer-references", action="store_true",
@@ -239,7 +241,7 @@ class PoscMainRunner:
             print("No models were generated or provided.", file=sys.stderr)
             return
 
-        actions_requested = self.args.three_mf or self.args.view or self.args.stl or self.args.png or self.args.scad
+        actions_requested = self.args.three_mf or self.args.glb or self.args.view or self.args.stl or self.args.png or self.args.scad
         if not actions_requested:
             print("No action specified. Use --view, --stl, --png etc.", file=sys.stderr)
             return
@@ -263,6 +265,14 @@ class PoscMainRunner:
                 filename = f"{output_base}{suffix}.3mf"
                 write_3mf(model.get_posc_obj(), filename, slicer_references=self.args.slicer_references)
                 print(f"Exported 3MF: {filename}")
+
+        if self.args.glb:
+            from pythonopenscad.glb import write_glb
+            for i, model in enumerate(self.posc_models):
+                suffix = f"_{i}" if len(self.posc_models) > 1 else ""
+                filename = f"{output_base}{suffix}.glb"
+                write_glb(model.get_posc_obj(), filename)
+                print(f"Exported GLB: {filename}")
 
         # --- STL Action ---
         if self.args.stl:

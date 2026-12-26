@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added `RenderSession`, which shares repeated shapes between renders of related
+  models. Repeated shapes within one model are now also built only once.
+- Added `Component` and `Ontology` to label the components of a model and describe
+  how the labels are related. 3MF and GLB files store both.
+- Added GLB export, for viewing: `generate_resources(..., glb=...)`,
+  `pythonopenscad.glb.write_glb` and `--glb`.
+
 ## 2.4.0
 
 - Use the wider cone radius when determining Manifold tessellation.

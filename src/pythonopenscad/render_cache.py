@@ -18,6 +18,19 @@ _COMBINING = frozenset((
 _PLAIN = {type(None), bool, int, float, str, bytes}
 
 
+class _SHARED:
+    """Marks a shape for ``share``. Copies of the shape keep the mark."""
+
+
+def share(shape: PoscRendererBase):
+    """Evaluate a combined shape once, wherever it is used in a render.
+
+    Use it for something that many other shapes are cut by. It is evaluated on
+    its own, so the result doesn't depend on which of them is rendered first.
+    """
+    return shape.setDescriptor(_SHARED)
+
+
 def immutable(cls):
     """Mark a value type whose instances never change, so equal ones can be shared."""
     _PLAIN.add(cls)
@@ -55,14 +68,17 @@ class RenderCache:
 
     def render(self, shape: PoscRendererBase, renderer):
         """Render ``shape``, or return the result of an identical one in the same colour."""
-        if renderer.state.depth and shape.OSC_API_SPEC.openscad_name in _COMBINING:
+        shared = shape.getDescriptor() is _SHARED
+        if renderer.state.depth and not shared and shape.OSC_API_SPEC.openscad_name in _COMBINING:
             return shape.renderObj(renderer)
         shape_id = self.shape_id(shape)
         if shape_id is None:
             return shape.renderObj(renderer)
         key = (shape_id, type(renderer), np.asarray(renderer.color_prop, dtype=float).tobytes())
         if key not in self._results:
-            self._results[key] = shape.renderObj(renderer)
+            result = self._results[key] = shape.renderObj(renderer)
+            if shared:
+                result.get_solid_manifold().status()  # Evaluates it now.
         return self._results[key]
 
     def shape_id(self, shape: PoscRendererBase) -> int | None:

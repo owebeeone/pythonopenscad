@@ -131,11 +131,14 @@ try:
 except ImportError:
     HAS_VIEWER = False
 
+from .components import Component, Ontology
 from .resources import generate_resources
 from .session import RenderSession
 
 __all__ = [
     "generate_resources",
+    "Component",
+    "Ontology",
     "RenderSession",
     "Arg",
     "BACKGROUND",
