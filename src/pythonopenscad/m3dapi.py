@@ -13,6 +13,7 @@ from pythonopenscad.modifier import (
     RendererBase,
     get_fragments_from_fn_fa_fs,
 )
+from pythonopenscad.render_cache import RenderCache
 from pythonopenscad.text_render import render_text
 from stl import mesh, Mode
 from pathlib import Path
@@ -728,6 +729,7 @@ class RenderStateCheck(Generic[Ctxt]):
             renderer.state.depth -= 1
             if top_level:
                 renderer.state.skip_rest = previous_skip
+                renderer.state.cache.clear()
 
 
 class RenderStateCheckManifold(RenderStateCheck[RenderContextManifold]):
@@ -742,7 +744,7 @@ class RenderStateCheckCrossSection(RenderStateCheck[RenderContextCrossSection]):
 class RendererState:
     skip_rest: bool = False
     depth: int = 0
-    render_cache: dict[str, RenderContext] = field(default_factory=dict)
+    cache: RenderCache = field(default_factory=RenderCache)
 
     def is_skip_rest(self) -> bool:
         return self.skip_rest
@@ -750,12 +752,6 @@ class RendererState:
     def mark_skip_rest(self) -> 'RendererState':
         self.skip_rest = True
         return self
-    
-    def cache_fetch(self, uid: str) -> RenderContext:
-        return self.render_cache.get(uid)
-    
-    def cache_put(self, uid: str, val: RenderContext):
-        self.render_cache[str] = val
 
 
 @dataclass(frozen=True)
@@ -801,10 +797,6 @@ class M3dRenderer(RendererBase):
         self, posc_obj: PoscRendererBase
     ) -> list[RenderContextManifold | RenderContextCrossSection]:
         
-        cache_entry = self.state.cache_fetch(posc_obj.uid)
-        if cache_entry is not None:
-            return cache_entry
-        
         if self.is_skip_rest():
             return []
 
@@ -818,11 +810,17 @@ class M3dRenderer(RendererBase):
         for child in posc_obj.children():
             if child.has_modifier(DISABLE):
                 continue
-            child_ctxt = child.renderObj(self)
+            child_ctxt = self._render_child(child)
             if self.is_skip_rest():
                 return [child_ctxt]
             child_contexts.append(child_ctxt)
         return child_contexts
+
+    def _render_child(self, child: PoscRendererBase) -> RenderContext:
+        # The outermost shape's render clears the cache, so only share inside one.
+        if self.state.depth == 0:
+            return child.renderObj(self)
+        return self.state.cache.render(child, self)
 
     def mark_skip_rest(self) -> 'M3dRenderer':
         self.state.mark_skip_rest()
