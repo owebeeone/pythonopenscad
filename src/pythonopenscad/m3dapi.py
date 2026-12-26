@@ -729,7 +729,7 @@ class RenderStateCheck(Generic[Ctxt]):
             renderer.state.depth -= 1
             if top_level:
                 renderer.state.skip_rest = previous_skip
-                renderer.state.cache.clear()
+                renderer.state.cache.end_render()
 
 
 class RenderStateCheckManifold(RenderStateCheck[RenderContextManifold]):
@@ -817,7 +817,7 @@ class M3dRenderer(RendererBase):
         return child_contexts
 
     def _render_child(self, child: PoscRendererBase) -> RenderContext:
-        # The outermost shape's render clears the cache, so only share inside one.
+        # The outermost shape's render ends the cache's render, so only share inside one.
         if self.state.depth == 0:
             return child.renderObj(self)
         return self.state.cache.render(child, self)

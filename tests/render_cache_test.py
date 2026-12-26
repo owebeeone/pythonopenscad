@@ -128,11 +128,12 @@ def test_value_types_are_told_apart():
 
 
 def test_object_arrays_are_not_compared_by_address():
-    from pythonopenscad.render_cache import _comparable
+    from pythonopenscad.render_cache import RenderCache
 
     value = object()
     first, second = np.array([value]), np.array([value])
-    assert _comparable(first) == _comparable(first) != _comparable(second)
+    compare = RenderCache()._comparable
+    assert compare(first) == compare(first) != compare(second)
 
 
 def test_mesh_matches_one_built_without_sharing(monkeypatch):
@@ -149,3 +150,36 @@ def test_mesh_matches_one_built_without_sharing(monkeypatch):
     assert len(shared) == len(plain)
     for a, b in zip(shared, plain):
         assert all(np.array_equal(x, y) for x, y in zip(a, b))
+
+
+@pytest.mark.parametrize('wrap', [
+    lambda s: s, lambda s: p.Union()(s), lambda s: s.translate([0, 0, 0]), lambda s: s.rotate([0, 0, 90]),
+    lambda s: s.scale([1, 1, 2]), lambda s: s.mirror([1, 0, 0]), lambda s: p.Color('red')(s),
+    lambda s: s.multmatrix(np.eye(4)), lambda s: s.resize([3, 3, 3]), lambda s: p.Render()(s),
+    lambda s: p.Module('m')(s), lambda s: p.LazyUnion()(s), lambda s: p.Intersection()(s, p.Cube(9))])
+def test_combined_branches_are_not_shared(monkeypatch, wrap):
+    """Manifold orders its Booleans by which operands are already evaluated.
+
+    Reusing one would give the same solid with its seams in other places.
+    """
+    calls = []
+    original = M3dRenderer._difference
+    monkeypatch.setattr(M3dRenderer, '_difference', lambda *a: calls.append(a) or original(*a))
+
+    def part():
+        return wrap(p.Difference()(p.Cube(2), p.Cube(1)))
+
+    p.Union()(part(), part()).renderObj(M3dRenderer())
+    assert len(calls) == 2
+
+
+def test_finished_shapes_made_from_a_branch_are_shared(monkeypatch):
+    calls = []
+    original = M3dRenderer._difference
+    monkeypatch.setattr(M3dRenderer, '_difference', lambda *a: calls.append(a) or original(*a))
+
+    def part():
+        return p.Linear_Extrude(height=2)(p.Square(4) - p.Circle(r=1))
+
+    p.Union()(part(), part().translate([5, 0, 0])).renderObj(M3dRenderer())
+    assert len(calls) == 1

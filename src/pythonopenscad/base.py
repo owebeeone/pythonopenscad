@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from collections import defaultdict
 from typing import List, Tuple
 from pythonopenscad.m3dapi import M3dRenderer, RenderContext, RenderContextCrossSection
+from pythonopenscad.render_cache import immutable
 from pythonopenscad.modifier import (
     PoscBaseException,
     PoscRendererBase,
@@ -321,6 +322,7 @@ def one_of(typ, *args):
     return one_of_converter
 
 
+@immutable
 class OscKeyword(object):
     """Converts to the given string for allowing True to to true and False to false conversion.
     In the special case of the 'false' keyword, it converts to False on bool cast.

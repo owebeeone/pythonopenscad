@@ -132,9 +132,11 @@ except ImportError:
     HAS_VIEWER = False
 
 from .resources import generate_resources
+from .session import RenderSession
 
 __all__ = [
     "generate_resources",
+    "RenderSession",
     "Arg",
     "BACKGROUND",
     "BASE_MODIFIERS",

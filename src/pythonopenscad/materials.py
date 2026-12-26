@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 
 from .base import LazyUnion
-from .m3dapi import M3dRenderer, RenderContextManifold
+from .m3dapi import RenderContextManifold
 from .modifier import DISABLE, SHOW_ONLY, TRANSPARENT
+from .session import RenderSession
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,12 @@ def has_materials(model):
     return isinstance(model, LazyUnion) and any(m.physical for m in _materials(model))
 
 
-def _regions(model, *, exporting):
+def _regions(model, session, *, exporting):
+    if session is None:
+        # The regions of one model often share shapes too.
+        with RenderSession() as session:
+            yield from _regions(model, session, exporting=exporting)
+        return
     if model.has_modifier(DISABLE) or model.has_modifier(TRANSPARENT):
         return
     children = _visible_children(model) if isinstance(model, LazyUnion) else [model]
@@ -56,22 +62,22 @@ def _regions(model, *, exporting):
         materials = set(_materials(child))
         if exporting and len(materials) > 1:
             raise ValueError("Use separate LazyUnion children for distinct materials")
-        context = child.renderObj(M3dRenderer())
+        context = session.render(child)
         if exporting and not isinstance(context, RenderContextManifold):
             raise ValueError("3MF export requires 3D solids")
         yield next(iter(materials)) if len(materials) == 1 else None, context
 
 
-def render_regions(model, *, printable=True):
-    for material, context in _regions(model, exporting=printable):
+def render_regions(model, *, printable=True, session=None):
+    for material, context in _regions(model, session, exporting=printable):
         if printable and material and not material.physical:
             continue
         yield material.name if material and material.physical else None, context
 
 
-def export_regions(model):
+def export_regions(model, *, session=None):
     """Preserve explicitly nonphysical regions, including their preview shells."""
-    for material, context in _regions(model, exporting=True):
+    for material, context in _regions(model, session, exporting=True):
         physical = material is None or material.physical
         solids = [context.get_solid_manifold()]
         if not physical:

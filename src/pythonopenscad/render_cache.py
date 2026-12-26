@@ -1,4 +1,6 @@
-"""Share the rendered geometry of shapes that repeat within one render."""
+"""Share the rendered geometry of shapes that repeat."""
+import os
+
 import numpy as np
 
 from pythonopenscad.modifier import SHOW_ONLY, PoscRendererBase
@@ -7,23 +9,44 @@ from pythonopenscad.modifier import SHOW_ONLY, PoscRendererBase
 # compared separately.
 _IGNORED = frozenset((
     '_uid', '_children', '_modules', '_osc_modifier', '_metabase_name', '_metabase_descriptor'))
-_PLAIN = frozenset((type(None), bool, int, float, str, bytes))
+# Shapes that only place or combine others. Manifold evaluates these lazily, in an
+# order that depends on which operands it has already evaluated. Reusing one inside
+# a model would give the same solid with its seams in other places.
+_COMBINING = frozenset((
+    'union', 'lazy_union', 'module', 'difference', 'intersection', 'translate', 'rotate', 'scale',
+    'resize', 'mirror', 'multmatrix', 'color', 'render'))
+_PLAIN = {type(None), bool, int, float, str, bytes}
+
+
+def immutable(cls):
+    """Mark a value type whose instances never change, so equal ones can be shared."""
+    _PLAIN.add(cls)
+    return cls
 
 
 class RenderCache:
     """Finds shapes by content, so separate copies of a shape share one result.
 
-    It lives for one top-level render. That bounds its memory and means that a
-    shape edited between renders is always built again.
+    Results are dropped after each top-level render, or on ``clear`` with
+    ``keep``. Shapes are compared afresh in every render, so edits made between
+    renders are always noticed.
     """
 
-    def __init__(self):
+    def __init__(self, keep=False):
+        self._keep = keep
+        self._renders = 0
         self._shape_ids = {}  # id(shape): (shape, shape id). Holding the shape keeps id() unique.
         self._known = {}      # Content: shape id. Exact, unlike a digest.
         self._results = {}
 
     def is_empty(self):
         return not (self._shape_ids or self._known or self._results)
+
+    def end_render(self):
+        self._renders += 1
+        self._shape_ids.clear()
+        if not self._keep:
+            self.clear()
 
     def clear(self):
         self._shape_ids.clear()
@@ -32,6 +55,8 @@ class RenderCache:
 
     def render(self, shape: PoscRendererBase, renderer):
         """Render ``shape``, or return the result of an identical one in the same colour."""
+        if renderer.state.depth and shape.OSC_API_SPEC.openscad_name in _COMBINING:
+            return shape.renderObj(renderer)
         shape_id = self.shape_id(shape)
         if shape_id is None:
             return shape.renderObj(renderer)
@@ -55,21 +80,33 @@ class RenderCache:
             return None
         content = (
             type(shape), shape.get_modifiers(), child_ids,
-            tuple([(name, _comparable(value))
-                   for name, value in vars(shape).items() if name not in _IGNORED]))
+            tuple([(name, self._comparable(value))
+                   for name, value in vars(shape).items() if name not in _IGNORED]),
+            _file_state(getattr(shape, 'file', None)))
         return self._known.setdefault(content, len(self._known))
 
+    def _comparable(self, value):
+        """Convert a value to one that is equal only for the same type and content."""
+        kind = type(value)
+        if kind is float:
+            return kind, value.hex()  # 0.0 == -0.0, but they are not interchangeable.
+        if kind in _PLAIN:
+            return kind, value
+        if kind is list or kind is tuple:
+            return kind, tuple([self._comparable(item) for item in value])
+        if isinstance(value, (np.ndarray, np.generic)) and not value.dtype.hasobject:
+            return kind, value.dtype.str, value.shape, value.tobytes()
+        # Anything else matches only itself, within one render. It could change
+        # later, or be freed and its id used again.
+        return kind, id(value), self._renders
 
-def _comparable(value):
-    """Convert a value to one that is equal only for the same type and content."""
-    kind = type(value)
-    if kind is float:
-        return kind, value.hex()  # 0.0 == -0.0, but they are not interchangeable.
-    if kind in _PLAIN:
-        return kind, value
-    if kind is list or kind is tuple:
-        return kind, tuple([_comparable(item) for item in value])
-    if isinstance(value, (np.ndarray, np.generic)) and not value.dtype.hasobject:
-        return kind, value.dtype.str, value.shape, value.tobytes()
-    # Anything else matches only itself. The shape keeps it alive.
-    return kind, id(value)
+
+def _file_state(file):
+    """An imported file can change while the shape that names it does not."""
+    if not isinstance(file, (str, os.PathLike)):
+        return None
+    try:
+        status = os.stat(file)
+    except (OSError, ValueError):
+        return None
+    return os.path.abspath(file), status.st_mtime_ns, status.st_size

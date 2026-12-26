@@ -10,12 +10,13 @@ from .materials import export_regions
 
 def generate_resources(model, *, png=None, stl=None, three_mf=None, scad=None,
                      width=800, height=600, axes=True, template=None,
-                     filament_by_material=None, match_colors=False, slicer_references=False):
+                     filament_by_material=None, match_colors=False, slicer_references=False, session=None):
     """Write selected outputs and return the paths written, keyed by argument name.
 
     SCAD alone needs no mesh. STL combines printable solids, 3MF preserves
     material regions, and PNG includes references. Empty or reference-only
     models skip both printable formats and leave their destinations untouched.
+    To write related models faster, render them through one ``RenderSession``.
     """
     paths = {key: Path(value) for key, value in
              (("scad", scad), ("stl", stl), ("three_mf", three_mf), ("png", png))
@@ -31,7 +32,7 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, scad=None,
     if paths.keys() == {"scad"}:
         return paths
 
-    regions = list(export_regions(model))
+    regions = list(export_regions(model) if session is None else session.export_regions(model))
     for name, _, solid in regions:
         if solid.status() != m3d.Error.NoError:
             raise ValueError(f"Invalid region {name}: {solid.status()}")
