@@ -297,6 +297,66 @@ distinct tangent directions at creases and uses geometry-derived normals when
 a boundary changes or a tapered tip collapses. See
 [Normals for extruded outlines](https://github.com/owebeeone/pythonopenscad/blob/master/MANIFOLD4.md#normals-for-extruded-outlines).
 
+## Extrude an analytic path
+
+Pass a `pythonopenscad_path.Path` or a resolved `OffsetBoundary` as the
+keyword-only `path=` input to `Linear_Extrude` or `Rotate_Extrude`. Construct a
+closed profile from curves, or call `Path.offset(distance)` to extrude an
+offset. A path extrusion takes its entire profile from `path=`. To extrude a
+Python OpenSCAD shape, attach it as a child as usual.
+
+```python
+from pythonopenscad import Linear_Extrude, Rotate_Extrude
+from pythonopenscad_path import Contour, Line, Path, SourceSegment
+
+corners = (2 + 0j, 5 + 0j, 5 + 3j, 2 + 3j)
+edges = tuple(
+    SourceSegment.from_curve(f"edge-{i}", Line(a, b))
+    for i, (a, b) in enumerate(zip(corners, corners[1:] + corners[:1]))
+)
+profile = Path((Contour(edges),))
+
+tapered = Linear_Extrude(
+    height=8, center=True, twist=30, scale=(0.8, 1.2), slices=12,
+    path=profile.offset(0.15),
+)
+sector = Rotate_Extrude(angle=-120, _fn=72, path=profile)
+```
+
+- Linear sweeps use the XY profile and advance along +Z. Positive `twist`
+  follows OpenSCAD's clockwise convention viewed from +Z. X and Y taper
+  independently after each layer's rotation. Both scale factors and height
+  must be positive. `slices` counts intervals between the end caps. With
+  twist and no explicit `slices`, a positive `_fn` sets the interval count
+  (otherwise it defaults to 16), with extra intervals as needed to keep
+  automatic steps at or below 90°. Explicit steps must stay below 180°.
+- Rotational sweeps use profile X as signed radius and profile Y as Z. Positive
+  angles sweep counterclockwise viewed from +Z. The magnitude must be greater
+  than zero and at most 360°. `_fn`, `_fa`, and `_fs` control angular
+  subdivisions. Full turns share their seam vertices. Profiles must stay to
+  one side of the Y axis. Edges along the axis are supported and share welded
+  vertices. Isolated contacts with the axis are rejected.
+- The Path tolerance controls profile sampling. Tapered linear sweeps tighten
+  that tolerance when the top scale enlarges the profile. Use enough slices
+  for a twisted mesh to stay embedded between layers. Both sweeps use one
+  constant analytic profile and support its resolved holes and islands.
+- Direct Manifold rendering supplies analytic wall normals to the viewer and
+  GLB export. Sharp wall joins and cap creases retain separate corner normals.
+  OpenSCAD output is the same indexed geometry as a `polyhedron` with
+  OpenSCAD winding. Python code dumping emits a `polyhedron` snapshot that
+  preserves geometry and uses mesh-derived shading when rendered again.
+
+The analytic extrusion API currently uses local development checkouts.
+Install a `pythonopenscad-path` checkout that exports `Path`, `OffsetBoundary`,
+and boundary sampling and bounds, plus a `pythonopenscad-lofter` checkout
+with the `loft_rings` normal callback. The existing vendored SVG/DXF importer
+remains available through the standard Python OpenSCAD installation.
+
+```sh
+uv pip install -e '.[test]' -e /path/to/pythonopenscad-path -e /path/to/pythonopenscad-lofter
+pytest tests/analytic_extrude_test.py
+```
+
 ## Import SVG and DXF profiles
 
 `Import` reads filled SVG paths and closed planar DXF outlines as 2D geometry.

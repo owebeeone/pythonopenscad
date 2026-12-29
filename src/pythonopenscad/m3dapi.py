@@ -1363,6 +1363,13 @@ class M3dRenderer(RendererBase):
     def _circle(self, radius: float, fn: int) -> RenderContextCrossSection:
         return RenderContextCrossSection(self, solid_objs=(m3d.CrossSection.circle(radius, fn),))
 
+    def path_extrude(self, posc_obj, sweep) -> RenderContextManifold:
+        def render(_contexts):
+            solid = set_property(sweep(), self.color_prop, self.COLOR_PROP_INDEX)
+            return RenderContextManifold.with_manifold(self, solid)
+
+        return RenderStateCheckManifold.check(self, posc_obj, render)
+
     def rotate_extrude(
         self,
         posc_obj: PoscRendererBase,

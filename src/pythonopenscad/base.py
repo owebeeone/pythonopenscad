@@ -41,6 +41,7 @@ import sys
 from dataclasses import dataclass, field
 from collections import defaultdict
 from typing import List, Tuple
+from pythonopenscad._analytic_extrude import linear_sweep, path_profile, rotate_sweep, scad_mesh
 from pythonopenscad.m3dapi import M3dRenderer, RenderContext, RenderContextCrossSection
 from pythonopenscad.render_cache import immutable
 from pythonopenscad.modifier import (
@@ -160,6 +161,7 @@ class Arg(object):
         attr_name=None,
         init=True,
         compare=True,
+        kw_only=False,
     ):
         """Args:
         name: The pythonopenscad name of this parameter.
@@ -171,6 +173,7 @@ class Arg(object):
         required: Throws if the value is not provided.
         init: If True then the arg is added to the __init__ function.
         compare: If True then the arg is compared in the equals function.
+        kw_only: If True then the argument must be supplied by name.
         """
         self.name = name
         self.osc_name = osc_name or name
@@ -181,9 +184,10 @@ class Arg(object):
         self.required = required
         self.init = init
         self.compare = compare
+        self.kw_only = kw_only
 
     def to_dataclass_field(self):
-        kwds = dict()
+        kwds = dict(kw_only=self.kw_only)
         if not self.required:
             kwds['default'] = self.default_value
         if not self.init:
@@ -227,6 +231,8 @@ class Arg(object):
 FA_ARG = Arg('_fa', float, None, 'minimum angle (in degrees) of each segment', osc_name='$fa')
 FS_ARG = Arg('_fs', float, None, 'minimum length of each segment', osc_name='$fs')
 FN_ARG = Arg('_fn', int, None, 'fixed number of segments. Overrides $fa and $fs', osc_name='$fn')
+PATH_ARG = Arg('path', path_profile, None, 'An analytic Path or OffsetBoundary in place of children.',
+               kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -534,6 +540,7 @@ class CodeDumper(object):
         self.indent_level_stack = []
         self.modules_dict = dict()
         self.modules_num = defaultdict(int)
+        self.tessellation_overrides = {}
 
     def check_indent_level(self, level):
         """Check the adding of the resulting indent level will be in range.
@@ -831,11 +838,18 @@ class PoscBase(PoscRendererBase):
             header = self._header(_fn, _fa, _fs)
             if header:
                 code_dumper.add_line(header)
-        code_dumper.add_modules(self.get_modules())
-        self.code_dump(code_dumper)
-        code_dumper.dump_modules()
-        # Reset the module names sp that these can be reused.
-        code_dumper.reset_modules(self.get_modules())
+        previous = code_dumper.tessellation_overrides
+        code_dumper.tessellation_overrides = {
+            key: value for key, value in zip(('fn', 'fa', 'fs'), (_fn, _fa, _fs))
+            if value is not None
+        }
+        try:
+            code_dumper.add_modules(self.get_modules())
+            self.code_dump(code_dumper)
+            code_dumper.dump_modules()
+        finally:
+            code_dumper.reset_modules(self.get_modules())
+            code_dumper.tessellation_overrides = previous
         return code_dumper
 
     def __str__(self):
@@ -1515,8 +1529,52 @@ class Hull(PoscParentBase):
         return renderer.hull(self)
 
 
+class _PathExtrusion(PoscParentBase):
+    """Common handling for the mutually exclusive path and child inputs."""
+
+    def extend(self, children):
+        if self.path is not None:
+            for _ in children:
+                self._reject_path_children()
+            return self
+        return super().extend(children)
+
+    def _reject_path_children(self):
+        raise ValueError(f"{self.OSC_API_SPEC.openscad_name} accepts path= or children, not both")
+
+    def _validate_path_input(self):
+        if self.has_children():
+            self._reject_path_children()
+
+    def _path_tessellation(self, overrides):
+        args = self.get_fn_fa_fs_args()
+        for key, value in overrides.items():
+            if hasattr(self, '_' + key) and getattr(self, '_' + key) is None:
+                args[key] = value
+        return args
+
+    def code_dump_scad(self, code_dumper):
+        if self.path is None:
+            return super().code_dump_scad(code_dumper)
+        self._validate_path_input()
+        points, faces = scad_mesh(self._build_path(code_dumper.tessellation_overrides))
+        if code_dumper.DUMPS_OPENSCAD:
+            faces = faces[:, ::-1]
+        mesh = Polyhedron(points=points.tolist(), faces=faces.tolist(), convexity=self.convexity)
+        mod_prefix, mod_suffix = code_dumper.get_modifiers_prefix_suffix(self)
+        suffix = code_dumper.block_ends[2] if code_dumper.should_add_suffix() else ''
+        name = self.getMetadataName()
+        comment = code_dumper.block_ends[3] + ' ' + repr(name) if name else None
+        code_dumper.write_function('polyhedron', mesh.collect_args(code_dumper),
+                                   mod_prefix, mod_suffix, suffix, comment)
+
+    def _render_path(self, renderer):
+        self._validate_path_input()
+        return renderer.path_extrude(self, lambda: self._build_path({}))
+
+
 @apply_posc_transformation_attributes
-class Linear_Extrude(PoscParentBase):
+class Linear_Extrude(_PathExtrusion):
     """Creates an 3D object with a linear extrusion of a 2D shape."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(
@@ -1552,18 +1610,25 @@ class Linear_Extrude(PoscParentBase):
                 attr_name='scale_',
             ),
             FN_ARG,
+            PATH_ARG,
         ),
         OPEN_SCAD_URL_TAIL_2D,
     )
     
+    def _build_path(self, overrides):
+        fn = self._path_tessellation(overrides)['fn']
+        return linear_sweep(self.path, self.height, self.center, self.twist, self.slices, self.scale_, fn)
+
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
+        if self.path is not None:
+            return self._render_path(renderer)
         return renderer.linear_extrude(self, self.height, self.center, self.convexity, 
                                        self.twist, self.slices, self.scale_, 
                                        fn=self._fn if self._fn is not None else POSC_GLOBALS._fn)
 
 
 @apply_posc_transformation_attributes
-class Rotate_Extrude(PoscParentBase):
+class Rotate_Extrude(_PathExtrusion):
     """Creates an 3D object with a rotating extrusion of a 2D shape."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(
@@ -1576,13 +1641,18 @@ class Rotate_Extrude(PoscParentBase):
             FA_ARG,
             FS_ARG,
             FN_ARG,
+            PATH_ARG,
         ),
         OPEN_SCAD_URL_TAIL_2D,
         'Rotate_Extrude',
     )
     
-    def renderObj(self, renderer: M3dRenderer) -> RenderContext:
+    def _build_path(self, overrides):
+        return rotate_sweep(self.path, self.angle, **self._path_tessellation(overrides))
 
+    def renderObj(self, renderer: M3dRenderer) -> RenderContext:
+        if self.path is not None:
+            return self._render_path(renderer)
         return renderer.rotate_extrude(self, 
                                        self.angle, 
                                        self.convexity, 
