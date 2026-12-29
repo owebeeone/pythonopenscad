@@ -45,7 +45,8 @@ from pythonopenscad._analytic_extrude import (
     is_path_factory, linear_sweep, path_profile, rotate_sweep, scad_mesh,
 )
 from pythonopenscad._extrusion_profile import (
-    _DefaultExtent, extrusion_extent, open_profile, positive_subdivisions, resolve_extent,
+    _DefaultExtent, extrusion_extent, open_profile, positive_sampling_limit, positive_subdivisions,
+    resolve_extent,
 )
 from pythonopenscad._factory_extrude import factory_extent, factory_sweep
 from pythonopenscad._profiled_extrude import profiled_sweep
@@ -245,7 +246,11 @@ PROFILE_ARG = Arg('profile', open_profile, None, 'Open analytic offset profile.'
 PROFILE_FN_ARG = Arg('profile_fn', positive_subdivisions, None,
                      'Subdivisions per curved profile span.', kw_only=True)
 PATH_FN_ARG = Arg('path_fn', positive_subdivisions, None,
-                  'Subdivisions per curved outline piece when using a profile.', kw_only=True)
+                  'Subdivisions per curved outline piece.', kw_only=True)
+PATH_FA_ARG = Arg('path_fa', positive_sampling_limit, None, 'Outline angle setting in degrees.', kw_only=True)
+PATH_FS_ARG = Arg('path_fs', positive_sampling_limit, None, 'Outline length setting.', kw_only=True)
+PROFILE_FA_ARG = Arg('profile_fa', positive_sampling_limit, None, 'Profile angle setting in degrees.', kw_only=True)
+PROFILE_FS_ARG = Arg('profile_fs', positive_sampling_limit, None, 'Profile length setting.', kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -1559,8 +1564,14 @@ class _PathExtrusion(PoscParentBase):
             raise ValueError("PathFactory cannot be combined with profile=")
         if self.profile is not None and self.path is None:
             raise ValueError("profile= requires an analytic path= outline")
-        if self.profile is None and (self.profile_fn is not None or self.path_fn is not None):
-            raise ValueError("profile_fn and path_fn require an analytic profile=")
+        if self.profile is None and any(value is not None for value in (self.profile_fn, self.profile_fa, self.profile_fs)):
+            raise ValueError("profile_fn, profile_fa and profile_fs require an analytic profile=")
+        if self.path is None and self._outline_sampling():
+            raise ValueError("path_fn, path_fa and path_fs require an analytic path=")
+
+    def _outline_sampling(self):
+        return {key: value for key, value in (('fn', self.path_fn), ('fa', self.path_fa), ('fs', self.path_fs))
+                if value is not None}
 
     def extend(self, children):
         if self.path is not None:
@@ -1647,21 +1658,29 @@ class Linear_Extrude(_PathExtrusion):
             PROFILE_ARG,
             PROFILE_FN_ARG,
             PATH_FN_ARG,
+            PATH_FA_ARG,
+            PATH_FS_ARG,
+            PROFILE_FA_ARG,
+            PROFILE_FS_ARG,
         ),
         OPEN_SCAD_URL_TAIL_2D,
     )
     
     def _build_path(self, overrides):
+        fn = self._path_tessellation(overrides)['fn']
+        path_sampling = self._outline_sampling()
         if is_path_factory(self.path):
             return factory_sweep(self.path, self.height, center=self.center,
-                                 twist=self.twist, slices=self.slices, scale=self.scale_)
-        fn = self._path_tessellation(overrides)['fn']
+                                 twist=self.twist, slices=self.slices, scale=self.scale_, fn=fn,
+                                 path_sampling=path_sampling)
         if self.profile is not None:
             height = resolve_extent(self.height, self.profile, rotational=False)
             return profiled_sweep(self.path, self.profile, height, center=self.center,
                                   twist=self.twist, slices=self.slices, scale=self.scale_, fn=fn,
-                                  profile_fn=self.profile_fn, path_fn=self.path_fn)
-        return linear_sweep(self.path, self.height, self.center, self.twist, self.slices, self.scale_, fn)
+                                  profile_fn=self.profile_fn, profile_fa=self.profile_fa,
+                                  profile_fs=self.profile_fs, path_sampling=path_sampling)
+        return linear_sweep(self.path, self.height, self.center, self.twist, self.slices, self.scale_, fn,
+                            path_sampling=path_sampling)
 
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
         self._validate_profile_options()
@@ -1692,20 +1711,27 @@ class Rotate_Extrude(_PathExtrusion):
             PROFILE_ARG,
             PROFILE_FN_ARG,
             PATH_FN_ARG,
+            PATH_FA_ARG,
+            PATH_FS_ARG,
+            PROFILE_FA_ARG,
+            PROFILE_FS_ARG,
         ),
         OPEN_SCAD_URL_TAIL_2D,
         'Rotate_Extrude',
     )
     
     def _build_path(self, overrides):
-        if is_path_factory(self.path):
-            return factory_sweep(self.path, self.angle, rotational=True)
         tessellation = self._path_tessellation(overrides)
+        path_sampling = self._outline_sampling()
+        if is_path_factory(self.path):
+            return factory_sweep(self.path, self.angle, rotational=True, path_sampling=path_sampling,
+                                 **tessellation)
         if self.profile is not None:
             angle = resolve_extent(self.angle, self.profile, rotational=True)
             return profiled_sweep(self.path, self.profile, angle, rotational=True,
-                                  profile_fn=self.profile_fn, path_fn=self.path_fn, **tessellation)
-        return rotate_sweep(self.path, self.angle, **tessellation)
+                                  profile_fn=self.profile_fn, profile_fa=self.profile_fa,
+                                  profile_fs=self.profile_fs, path_sampling=path_sampling, **tessellation)
+        return rotate_sweep(self.path, self.angle, path_sampling=path_sampling, **tessellation)
 
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
         self._validate_profile_options()

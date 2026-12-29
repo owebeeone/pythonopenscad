@@ -401,15 +401,45 @@ part = Linear_Extrude(path=WideningSection())
   Other regions use the Lofter's geometry matching. Direct wall normals use
   exact derivatives at fixed addresses where available and face normals for
   corners without justified correspondence or derivatives.
-- A factory controls the sweep schedule. In a linear sweep, explicit
-  `slices` can add uniformly spaced normalized layers, and center, twist,
-  and taper use physical height. Each angular or twist step must be smaller
-  than 180°. Factory rotation requires all profiles strictly to one side
-  of the axis. For a full turn, the first and last sampled outlines and
-  named features must coincide at the seam after shared resampling.
+- A factory's `samples()` declares required sections. In a linear sweep,
+  explicit `slices` adds uniformly spaced normalized layers. Center, twist,
+  and taper use physical height. Factory rotation requires all profiles
+  strictly to one side of the axis. For a full turn, the first and last
+  sampled outlines and named features must coincide at the seam after shared
+  resampling.
 - Use enough samples to keep the loft embedded between layers. A factory
   supplies the entire path and sweep, so `profile=` and child geometry are
   alternate inputs. The local Lofter checkout needs its `loft_solid` API.
+
+For sweep-specific layers, override `additional_samples(context)` and return
+extra normalized parameters. `PathFactorySamplingContext` carries the signed
+`extent`, `mode` (`"linear"` or `"rotational"`), `twist` in degrees, final XY
+`scale`, requested `slices`, the world-space `tolerance`, and effective
+`fn`, `fa`, and `fs`. The factory's required and extra parameters and the
+explicit slice grid are all retained. `layer(r)` is evaluated at additional
+probe parameters, and `boundaries(r)` is evaluated for each rendered regular
+section. The context also carries `path_fn`, `path_fa`, and `path_fs` for
+outline sampling, independently of the sweep settings.
+
+Python OpenSCAD bisects intervals when the physical angular step is too
+large or when quarter-point, midpoint, or three-quarter-point probes deviate
+from the placed chord. Shared source parameters provide the probe tracks,
+with outline bounds used as an estimate when no track is shared. Chord
+interpolation uses the actual height or angle fraction. Equal-position
+intervals use normalized parameter fractions, which allows a ledge when
+its outline moves. Identical coincident sections are rejected.
+
+The chord tolerance starts at the smallest outline tolerance among the
+regular endpoint sections. Sweeps with two apexes use the middle section
+for this estimate. Rotation uses the `$fn`, `$fa`, and `$fs` fragment count
+at the reference radius. Twist uses explicit `slices`, then positive `$fn`,
+then 16 intervals over the total twist. Angular steps are capped at 45°,
+and for angular sweeps the chord tolerance is at least the sagitta of that
+configured step at the reference radius. A straight unchanged outline needs
+only its required sections and explicit slices. Refinement checks sampled
+deviation and may miss features between probes; include known breaks in
+`samples()`. Unresolved intervals raise an error after at most 20 levels
+of bisection or 4,096 renderer-added sections.
 
 #### End a factory sweep at a point
 
@@ -486,14 +516,12 @@ its source IDs and parameters. `ExtrusionProfile.frame(SourceAddress(...))`
 returns the offset and physical position, plus their analytic derivatives in
 the original parameter. Use the address's side selector at a span junction.
 
-- Set `profile_fn` for subdivisions per curved profile span. It takes
-  precedence over a positive `_fn` or global `$fn`, which take precedence over
-  the default of 16. Set `segment_fn={"entry": 24}` on the profile to override
-  a named segment. Straight profile spans retain endpoints by default and
-  accept named subdivision overrides. Angular and twist refinement add
-  samples on the original curves and preserve the existing sample positions.
-- Set `path_fn` for subdivisions per curved outline piece, or leave it unset
-  to use the outline's Path tolerance. Twist, independent X/Y taper, and
+- Set `profile_fn` for subdivisions per curved profile span, or
+  `segment_fn={"entry": 24}` to override a named segment. If no profile-specific
+  setting is supplied, the existing positive `_fn` or global `$fn` fallback
+  applies to curved spans before the default of 16. Angular and twist
+  refinement can add samples on the original curves.
+- Twist, independent X/Y taper, and
   centering follow physical position. Profiled rotation requires all outlines
   to remain strictly on one side of the axis. Full turns require matching
   start and end offsets and weld their seam.
@@ -507,9 +535,38 @@ the original parameter. Use the address's side selector at a span junction.
   correspondence cannot be established use face normals. Square joins and
   miter cases that require polygonal offsetting also use face normals.
   The SCAD writer uses the same indexed surface.
-- This interface covers offset-driven profiles. AnchorSCAD's factory-driven
-  sweeps use independent outlines, feature mappings, and derivatives per
-  layer. Their factory interface and anchor evaluation remain in AnchorSCAD.
+
+### Set outline and profile resolution separately
+
+Both extrusions accept `path_fa` and `path_fs` for analytic outlines, including
+the outlines produced by a factory. With `profile=ExtrusionProfile(...)`,
+`profile_fa` and `profile_fs` set resolution on the open offset curve. Angle
+settings are in degrees. Length settings use the local coordinates of the
+sampled curve, before placement, twist, or taper. For a profile stroke those
+coordinates are (offset, height) or (offset, angle), so its length estimate
+uses both coordinate values. Sweep resolution is applied separately.
+
+```python
+part = Linear_Extrude(path=profile, profile=shoulder,
+                      path_fa=8, path_fs=0.5, profile_fa=10, profile_fs=0.25,
+                      twist=45, slices=32)
+```
+
+An explicit `path_fn` or `profile_fn` takes precedence over angle and length in
+its dimension. A profile's `segment_fn` takes precedence on its named segments.
+Straight pieces retain endpoints with angle-only settings and subdivide by
+length with a length setting. With an explicit subdivision count, straight
+pieces keep their default endpoints unless a profile segment overrides them.
+With all split controls omitted, the previous sampling defaults apply.
+
+Circular pieces follow the OpenSCAD fragment convention. The full-turn
+count rounds up the smaller of `360/fa` and `circumference/fs`, with a floor
+of five fragments, or three for tiny circles. Only supplied settings take
+part. Each arc gets its fraction of the full-turn count, rounded up.
+Elliptical arcs and spline spans subdivide using sampled interior tangent
+turn and numerical arc length and meet both supplied estimates. These
+estimates differ from a strict geometric bound. Boundary sampling with
+explicit angle or length replaces the default chord-error sampling.
 
 Run the profiled and constant extrusion tests with the same local dependencies.
 

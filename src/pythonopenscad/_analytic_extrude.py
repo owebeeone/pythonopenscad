@@ -155,7 +155,7 @@ def _mesh_with_normals(vertices, faces, normals):
     return result
 
 
-def linear_sweep(profile, height, center, twist, slices, scale, fn):
+def linear_sweep(profile, height, center, twist, slices, scale, fn, *, path_sampling=None):
     boundary = _resolve(profile)
     twist = 0. if twist is None else twist
     top = np.broadcast_to(1. if scale is None else scale, (2,))
@@ -170,7 +170,8 @@ def linear_sweep(profile, height, center, twist, slices, scale, fn):
         raise ValueError("Linear path= extrusion needs positive slices and less than 180° twist per slice")
 
     rings = [_SampledRing.from_pieces(pieces)
-             for pieces in boundary.sample(tolerance=boundary.path.tolerance / max(1., *top))]
+             for pieces in boundary.sample(tolerance=boundary.path.tolerance / max(1., *top),
+                                           **(path_sampling or {}))]
     u = np.linspace(0., 1., slices + 1)
     rate = math.radians(-twist)
     rotation = np.exp(1j * rate * u)
@@ -194,7 +195,7 @@ def linear_sweep(profile, height, center, twist, slices, scale, fn):
     return _closed_sweep(rings, placements, wall_normals)
 
 
-def rotate_sweep(profile, angle, fn, fa, fs):
+def rotate_sweep(profile, angle, fn, fa, fs, *, path_sampling=None):
     boundary = _resolve(profile)
     if not math.isfinite(angle) or not 0 < abs(angle) <= 360:
         raise ValueError("Rotational path= extrusion needs 0 < abs(angle) <= 360")
@@ -210,7 +211,7 @@ def rotate_sweep(profile, angle, fn, fa, fs):
         raise ValueError("Rotational path= profile crosses the Y axis")
     positive = abs(max_x) >= abs(min_x)
     on_axis = min(abs(min_x), abs(max_x)) <= roundoff
-    samples = boundary.sample()
+    samples = boundary.sample(**(path_sampling or {}))
     rings = [_SampledRing.from_pieces(pieces) for pieces in samples]
     if on_axis:
         # Analytic extents can land a few ulps from zero, and the trace can

@@ -80,6 +80,13 @@ def positive_subdivisions(value):
     return int(value)
 
 
+def positive_sampling_limit(value):
+    number = float(value)
+    if isinstance(value, bool) or not math.isfinite(number) or number <= 0:
+        raise ValueError("Angle and length sampling settings must be finite and positive")
+    return number
+
+
 def open_profile(value):
     if not isinstance(value, ExtrusionProfile):
         raise TypeError("profile= requires an ExtrusionProfile of open SourceSegments")
@@ -107,7 +114,7 @@ def _refine_interval(curve, a, b, start, end, max_step):
             for parameter in _refine_interval(curve, lo, hi, p, q, max_step)]
 
 
-def _sample_profile(profile, profile_fn, fn, max_step):
+def _sample_profile(profile, profile_fn, fn, max_step, *, fa=None, fs=None):
     from pythonopenscad_path import Line
     from shapely import LineString
 
@@ -116,11 +123,17 @@ def _sample_profile(profile, profile_fn, fn, max_step):
     segments = reversed(profile.segments) if profile.reverse else profile.segments
     for segment in segments:
         spans = reversed(segment.spans) if profile.reverse else segment.spans
-        count = overrides.get(segment.id, profile_fn or (fn if fn and fn > 0 else None))
+        count = overrides.get(segment.id, profile_fn)
+        split_controls = count is None and (fa is not None or fs is not None)
+        if not split_controls and count is None and fn and fn > 0:
+            count = fn
         for span in spans:
-            divisions = (overrides.get(segment.id, 1) if isinstance(span.curve, Line)
-                         else (count or 16))
-            samples = np.linspace(0., 1., divisions + 1)
+            if split_controls:
+                samples = span.curve.sample_parameters(fa=fa, fs=fs)
+            else:
+                divisions = (overrides.get(segment.id, 1) if isinstance(span.curve, Line)
+                             else (count or 16))
+                samples = np.linspace(0., 1., divisions + 1)
             if profile.reverse:
                 samples = samples[::-1]
             points = span.curve.evaluate(samples)

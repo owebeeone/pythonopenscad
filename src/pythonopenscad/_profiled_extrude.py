@@ -115,13 +115,14 @@ def _matching_keys(rings, loop):
     return matches
 
 
-def _piece_samples(boundary, path_fn):
+def _piece_samples(boundary, path_sampling):
     from pythonopenscad_path import BoundarySample, Line
 
     if len(boundary.rings) != 1:
         raise ValueError("Profile offsets require one nonempty simple outline")
+    path_fn = path_sampling.get("fn")
     if path_fn is None:
-        return boundary.sample()[0]
+        return boundary.sample(**path_sampling)[0]
     lines = {segment.id for contour in boundary.path.contours for segment in contour.segments
              if all(isinstance(span.curve, Line) for span in segment.spans)}
     return tuple(
@@ -132,7 +133,7 @@ def _piece_samples(boundary, path_fn):
     )
 
 
-def _smooth_parallel(base, path_fn, distances):
+def _smooth_parallel(base, path_sampling, distances):
     """Resolve tangential convex line/circle offsets, including zero-radius arcs."""
     from pythonopenscad_path import Arc, BoundarySample, EllipticalArc, Frame, Line
 
@@ -168,11 +169,27 @@ def _smooth_parallel(base, path_fn, distances):
     radius = min(radii)
     if min(distances) < -radius - 1e-10 * radius:
         raise ValueError("Profile offset would invert an outline arc")
-    if path_fn is None:
+    if "fn" in path_sampling:
+        samples = _piece_samples(source, path_sampling)
+    elif path_sampling:
+        maximum = max(distances)
+
+        def sample(piece):
+            fa, fs = path_sampling.get("fa"), path_sampling.get("fs")
+            curve = spans[piece.source_id]
+            if fs is not None and not isinstance(curve, Line):
+                radius = abs(curve.ellipse.x_axis)
+                if radius + maximum <= 0:
+                    return piece.sample(fn=1)
+                fs *= radius / (radius + maximum)
+            return piece.sample(fa=fa, fs=fs)
+
+        # Use the widest layer's angle grid across the sweep, including
+        # layers where a source arc contracts to a single corner.
+        samples = tuple(sample(piece) for piece in pieces)
+    else:
         tolerance = source.path.tolerance / (1 + max(0., max(distances)) / radius)
         samples = source.sample(tolerance=tolerance)[0]
-    else:
-        samples = _piece_samples(source, path_fn)
 
     def parallel(distance):
         return tuple(
@@ -185,7 +202,7 @@ def _smooth_parallel(base, path_fn, distances):
     return parallel
 
 
-def _miter_parallel(source, distances, limit):
+def _miter_parallel(source, distances, limit, path_fs):
     from pythonopenscad_path import BoundarySample, Frame, Line
 
     if len(source.path.contours) != 1 or any(
@@ -193,7 +210,7 @@ def _miter_parallel(source, distances, limit):
         for segment in source.path.contours[0].segments for span in segment.spans
     ):
         return None
-    pieces = _piece_samples(source, None)
+    pieces = _piece_samples(source, {})
     outgoing = np.array([piece[0].frame.normal for piece in pieces])
     incoming = np.roll(outgoing, 1)
     bisectors = (incoming + outgoing) / (1 + (incoming.conj() * outgoing).real)
@@ -209,6 +226,19 @@ def _miter_parallel(source, distances, limit):
         if any(((b - a).conjugate() * piece[0].frame.tangent).real <= 0
                for a, b, piece in zip(shifted, following, pieces)):
             raise ValueError("Miter profile offset collapses an outline edge")
+        if path_fs is not None:
+            def sample(piece, a, b):
+                start, end = piece.traversal_range
+                normal = piece.frame(start).normal
+                tangent = (b - a) / abs(b - a)
+                u = Line(a, b).sample_parameters(fs=path_fs)
+                points = a + (b - a) * u
+                points[-1] = b
+                parameters = np.linspace(start, end, len(u))
+                return tuple(BoundarySample(piece.address(t), Frame(point, tangent, normal))
+                             for t, point in zip(parameters, points))
+
+            return tuple(sample(piece, a, b) for piece, a, b in zip(source.rings[0], shifted, following))
         return tuple(
             tuple(BoundarySample(sample.address, Frame(point, sample.frame.tangent, sample.frame.normal))
                   for sample, point in zip(piece, (a, b)))
@@ -218,12 +248,13 @@ def _miter_parallel(source, distances, limit):
     return parallel
 
 
-def _resolved_rings(base, distances, path_fn, profile):
+def _resolved_rings(base, distances, path_sampling, profile):
     from shapely import Polygon
 
     if len(base.rings) != 1:
         raise ValueError("Profile offsets require a single outline")
-    parallel = _smooth_parallel(base, path_fn, distances)
+    parallel = _smooth_parallel(base, path_sampling, distances)
+    path_fs = None if "fn" in path_sampling else path_sampling.get("fs")
     smooth = parallel is not None
     family = _source_families(base.path)
     if smooth:
@@ -232,9 +263,9 @@ def _resolved_rings(base, distances, path_fn, profile):
     if parallel is None and profile.join != "round":
         source = base.path.offset(0)
         if profile.join == "miter":
-            parallel = _miter_parallel(source, distances, profile.miter_limit)
+            parallel = _miter_parallel(source, distances, profile.miter_limit, path_fs)
         if parallel is None:
-            outline = _Ring.from_samples(_piece_samples(source, path_fn), 0., family).outline
+            outline = _Ring.from_samples(_piece_samples(source, path_sampling), 0., family).outline
             section = m3d.CrossSection([outline])
     rings = {}
     for distance in dict.fromkeys(distances):
@@ -244,13 +275,20 @@ def _resolved_rings(base, distances, path_fn, profile):
             if len(contours) != 1:
                 raise ValueError(f"Profile offset {distance:g} must leave one nonempty simple outline")
             points = contours[0]
+            if path_fs is not None:
+                from pythonopenscad_path import Line
+
+                points = np.concatenate([
+                    a + (b - a) * Line(complex(*a), complex(*b)).sample_parameters(fs=path_fs)[:-1, None]
+                    for a, b in zip(points, np.roll(points, -1, axis=0))
+                ])
             ring = _Ring(points, [], [], {}, {}, (np.min(points[:, 0]), np.max(points[:, 0])))
         else:
             radial_bounds = None
             if parallel is None:
                 try:
                     boundary = base if distance == base.distance else base.path.offset(distance)
-                    samples = _piece_samples(boundary, path_fn)
+                    samples = _piece_samples(boundary, path_sampling)
                     (low, _), (high, _) = boundary.bounds()
                     radial_bounds = low, high
                 except ValueError as error:
@@ -386,7 +424,8 @@ def _profiled_walls(rings, placed, outlines, loop, reverse, twist, corner_normal
 
 
 def profiled_sweep(path, profile, extent, *, center=False, twist=None, slices=None, scale=None,
-                   rotational=False, fn=None, fa=None, fs=None, profile_fn=None, path_fn=None):
+                   rotational=False, fn=None, fa=None, fs=None, profile_fn=None,
+                   profile_fa=None, profile_fs=None, path_sampling=None):
     base = _resolve(path)
     twist = 0. if twist is None else twist
     scale = np.broadcast_to(1. if scale is None else scale, (2,))
@@ -408,7 +447,7 @@ def profiled_sweep(path, profile, extent, *, center=False, twist=None, slices=No
     else:
         segments = (slices or max(16, math.ceil(abs(twist) / 90))) if twist else 1
     max_step = abs(extent) / segments if rotational or twist else math.inf
-    strips = _sample_profile(profile, profile_fn, fn, max_step)
+    strips = _sample_profile(profile, profile_fn, fn, max_step, fa=profile_fa, fs=profile_fs)
     endpoints = np.array([*(strip.start for strip in strips), strips[-1].end])
     endpoints[0, 1], endpoints[-1, 1] = 0., extent
     loop = rotational and abs(extent) == 360
@@ -419,7 +458,7 @@ def profiled_sweep(path, profile, extent, *, center=False, twist=None, slices=No
             or twist and np.any(step * abs(twist / extent) >= 180)):
         raise ValueError("Each angular or twist step must be less than 180 degrees")
     layers = endpoints[:-1] if loop else endpoints
-    rings = _resolved_rings(base, layers[:, 0] + base.distance, path_fn, profile)
+    rings = _resolved_rings(base, layers[:, 0] + base.distance, path_sampling or {}, profile)
     outlines = [ring.outline for ring in rings]
     if rotational:
         radial = np.asarray([ring.radial_bounds for ring in rings]).ravel()

@@ -13,7 +13,8 @@ import numpy as np
 from ._analytic_extrude import _resolve
 from ._apex_extrude import apex_solid
 from ._extrusion_profile import _DefaultExtent
-from ._profiled_extrude import _Ring, _placements, _source_families, _sweep_normal
+from ._factory_sampling import sweep_samples
+from ._profiled_extrude import _Ring, _source_families, _sweep_normal
 
 
 def _layer(factory, r):
@@ -79,23 +80,19 @@ def _find_address(rings, family, address):
     return matches[0][0], [piece for _, piece in matches]
 
 
-def _section(layer, selected, tolerance_scale, *, single_contour=False):
-    boundary = _resolve(layer.outline)
-    bounds = boundary.bounds()
-    if bounds is None:
-        raise ValueError("PathFactory layers need nonempty closed outlines")
-    if single_contour and len(boundary.rings) != 1:
-        raise ValueError("A PathFactory apex sweep requires exactly one contour per regular section")
+def _section(sample, selected, tolerance_scale, path_sampling):
+    boundary = sample.boundary
+    bounds = sample.bounds
     family = _source_families(boundary.path)
     tol = boundary.path.tolerance / tolerance_scale
     rings = {
         i: [_Piece(piece, family(trace[0].address), {point.address.t for point in trace})
             for piece, trace in zip(pieces, traces)]
-        for i, (pieces, traces) in enumerate(zip(boundary.rings, boundary.sample(tolerance=tol)))
+        for i, (pieces, traces) in enumerate(zip(boundary.rings, boundary.sample(tolerance=tol, **path_sampling)))
     }
-    if layer.contours:
+    if sample.layer.contours:
         identified = {}
-        for name, address in layer.contours.items():
+        for name, address in sample.layer.contours.items():
             index, _ = _find_address(rings, family, address)
             if index in identified:
                 raise ValueError("PathFactory contour names must identify distinct rings")
@@ -217,20 +214,6 @@ def _available_intervals(section):
     return available
 
 
-def _parameters(factory, slices):
-    samples = factory.parameters()
-    if slices is None:
-        return samples
-    if slices < 1:
-        raise ValueError("PathFactory extrusion needs positive slices")
-    extra = []
-    for r in np.linspace(0., 1., slices + 1)[1:-1]:
-        i = bisect_right(samples, r)
-        if all(abs(r - s) > 4 * math.ulp(r) for s in samples[i - 1:i + 1]):
-            extra.append(float(r))
-    return tuple(sorted((*samples, *extra)))
-
-
 def _edge_midpoint(first, last):
     from pythonopenscad_path import SourceAddress
 
@@ -244,7 +227,8 @@ def _edge_midpoint(first, last):
     return replace(first, t=t)
 
 
-def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None, slices=None, scale=None):
+def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None, slices=None,
+                  scale=None, fn=None, fa=None, fs=None, path_sampling=None):
     from pythonopenscad_lofter import LoftLayer, loft_solid
     from pythonopenscad_path import PathFactoryApex
 
@@ -252,19 +236,20 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
     factors = np.broadcast_to(1. if scale is None else scale, (2,))
     if not math.isfinite(twist) or not np.all(np.isfinite(factors) & (factors > 0)):
         raise ValueError("PathFactory extrusion needs finite twist and positive finite scale")
-    parameters = _parameters(factory, slices)
-    layers = [_layer(factory, r) for r in parameters]
-    apexes = {i: layer.point for i, layer in enumerate(layers) if isinstance(layer, PathFactoryApex)}
-    if any(i not in (0, len(layers) - 1) for i in apexes):
-        raise ValueError("A PathFactory apex is only valid at a sweep endpoint")
+
+    def evaluate(r):
+        layer = _layer(factory, r)
+        return layer, None if isinstance(layer, PathFactoryApex) else _resolve(layer.outline)
+
+    path_sampling = path_sampling or {}
+    parameters, samples = sweep_samples(
+        factory, evaluate, extent, rotational=rotational, center=center, twist=twist,
+        scale=factors, slices=slices, fn=fn, fa=fa, fs=fs, path_sampling=path_sampling,
+    )
+    apexes = {i: sample.layer.point for i, sample in enumerate(samples) if sample.boundary is None}
     loop = rotational and abs(extent) == 360.
-    if loop and apexes:
-        raise ValueError("A full-turn PathFactory rotation cannot end or start at an apex")
-    regular = {i: _section(layer, factory.boundaries(parameters[i]), max(1., *factors),
-                           single_contour=bool(apexes))
-               for i, layer in enumerate(layers) if i not in apexes}
-    if not regular:
-        raise ValueError("A PathFactory apex sweep needs at least one regular section")
+    regular = {i: _section(sample, factory.boundaries(parameters[i]), max(1., *factors), path_sampling)
+               for i, sample in enumerate(samples) if i not in apexes}
     first_index = next(iter(regular))
     names = regular[first_index].rings.keys()
     if any(section.rings.keys() != names for section in regular.values()):
@@ -275,16 +260,6 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
             for feature in features:
                 if feature_owners.setdefault(feature, name) != name:
                     raise ValueError(f"PathFactory feature {feature!r} changes contour")
-    positions = np.array([layer.position for layer in layers])
-    if abs(positions[0]) > 1e-9 or not math.isclose(positions[-1], extent, abs_tol=1e-9, rel_tol=0):
-        raise ValueError("PathFactory sweep endpoints changed")
-    positions[0], positions[-1] = 0., extent
-    steps = np.diff(positions)
-    if loop and len(layers) < 4:
-        raise ValueError("PathFactory full turn needs at least three distinct layer parameters plus the seam")
-    if (rotational and np.any(abs(steps) >= 180)
-            or twist and np.any(abs(steps * twist / extent) >= 180)):
-        raise ValueError("PathFactory rotation and twist steps must be smaller than 180 degrees")
     if rotational:
         limits = [corner[0] for section in regular.values() for corner in section.bounds]
         limits.extend(point.real for point in apexes.values())
@@ -301,24 +276,25 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
             _align_samples(regular[lower].rings[name], regular[upper].rings[name], original)
     if loop:
         for name in names:
-            _align_samples(regular[0].rings[name], regular[len(layers) - 1].rings[name])
+            _align_samples(regular[0].rings[name], regular[len(samples) - 1].rings[name])
     ring_data = {i: {name: _ring_samples(section, name) for name in names}
                  for i, section in regular.items()}
     seam_shifts = {}
     if loop:
         for name in names:
             first, first_named = ring_data[0][name]
-            last_index = len(layers) - 1
+            last_index = len(samples) - 1
             last, last_named = ring_data[last_index][name]
             seam_shifts[name] = _check_seam(first, last, first_named, last_named,
                                             max(regular[0].precision, regular[last_index].precision))
 
-    placements, rotations = _placements(positions, extent, center, twist, factors, rotational)
+    placements = [sample.placement for sample in samples]
+    rotations = [sample.rotation for sample in samples]
     mesh_indices = list(regular)
     if loop:
         placements[-1], rotations[-1] = placements[0], rotations[0]
         mesh_indices.pop()
-    pins = [{name: {} for name in names} for _ in layers]
+    pins = [{name: {} for name in names} for _ in samples]
     connected = [*mesh_indices, mesh_indices[0]] if loop else mesh_indices
     for lower, upper in pairwise(connected):
         for name in names:
@@ -352,7 +328,7 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
             # addresses and derivatives, which can differ from the r=0 side.
             def terminal(layer, local):
                 if layer == 0:
-                    return len(layers) - 1, (local + seam_shifts[name]) % len(ring_data[0][name][0].outline)
+                    return len(samples) - 1, (local + seam_shifts[name]) % len(ring_data[0][name][0].outline)
                 return layer, local
 
             edge = terminal(*edge)
@@ -382,7 +358,7 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
 
     if apexes:
         name, = names
-        outlines = [None if i in apexes else ring_data[i][name][0].outline for i in range(len(layers))]
+        outlines = [None if i in apexes else ring_data[i][name][0].outline for i in range(len(samples))]
 
         def fan_normals(layer, tip, edge):
             ring = ring_data[layer][name][0]

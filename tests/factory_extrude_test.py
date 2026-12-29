@@ -116,7 +116,11 @@ def test_named_crease_pins_when_curve_ids_change_and_unknown_derivative_falls_ba
 
     factory = Renamed(schedule=(0., .5, 1.))
     _, corners = _render(p.Linear_Extrude(path=factory))
-    for a, b in zip(factory.schedule, factory.schedule[1:]):
+    positions = np.unique(corners[..., 2])
+    assert len(positions) >= len(factory.schedule)
+    assert set(map(factory.position, factory.schedule)) <= set(positions)
+    parameters = positions / factory.extent
+    for a, b in zip(parameters, parameters[1:]):
         endpoints = np.array([[6 + factory.radius(r), 0., factory.position(r)] for r in (a, b)])
         matches = np.all(np.isclose(corners[:, :, None, :3], endpoints[None, None]), axis=-1)
         assert matches.any(axis=1).all(axis=1).any()
@@ -152,7 +156,7 @@ def test_named_contours_allow_reordering_and_require_fixed_nesting():
     assert solid.genus() == 1
     assert solid.volume() == pytest.approx(8 * 35)
     np.testing.assert_allclose(_normals_at(corners, [2., 2., 0.]), [[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]])
-    with pytest.raises(ValueError, match="changes parent"):
+    with pytest.raises(ValueError, match="changes parent|check for discontinuities"):
         p.Linear_Extrude(path=Nested(move_hole=True)).dumps()
 
 
@@ -190,9 +194,9 @@ def test_invalid_factory_features_and_endpoints():
         p.Rotate_Extrude(path=NamedSeam(360)).dumps()
 
 
-def test_rotational_factory_rejects_large_steps_and_axis_contact():
-    with pytest.raises(ValueError, match="steps must be smaller"):
-        p.Rotate_Extrude(path=VariableSection(360, (0., .5, .75, 1.))).dumps()
+def test_rotational_factory_refines_large_steps_and_rejects_axis_contact():
+    solid, _ = _render(p.Rotate_Extrude(path=VariableSection(360, (0., .5, .75, 1.))))
+    assert solid.genus() == 1
 
     class CrossAxis(VariableSection):
         def radius(self, r):
