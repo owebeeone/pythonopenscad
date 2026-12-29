@@ -1888,7 +1888,8 @@ class Import(PoscBase):
     """Import a file as 3D or 2D shapes.
     SVG and DXF files generate 2D shapes.
     STL, OFF, AMF and 3MF files generate 3D shapes in OpenSCAD.
-    The direct Manifold renderer accepts ASCII and binary STL files."""
+    The direct Manifold renderer accepts planar DXF outlines, filled SVG paths, and
+    ASCII or binary STL files. See MANIFOLD4.md for the supported geometry."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(
         'import',

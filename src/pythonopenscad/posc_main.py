@@ -328,7 +328,6 @@ class PoscMainRunner:
                     print(f"Saved PNG: {filename}")
                     
                 if self.args.view:
-                    print(Viewer.VIEWER_HELP_TEXT)
                     print(f"triangle count = {viewer.num_triangles()}")
                     viewer.run() # Enters GLUT main loop
                 

@@ -42,6 +42,24 @@ changes on a clean master checkout. Keep experiments separate. Gearu's plan
 does not execute checks; the commands above do. No tag or publication is needed
 to review the candidate artifacts. See MANIFOLD4.md for intentional API gaps.
 
+## Updating the private path converter
+
+Edit the canonical sources in a local `pythonopenscad-path` checkout, then
+synchronize the private copy before reviewing the Python OpenSCAD change.
+
+```sh
+python tools/sync_path_vendor.py /path/to/pythonopenscad-path
+python tools/sync_path_vendor.py /path/to/pythonopenscad-path --check
+```
+
+Review the canonical change and the corresponding files under
+`src/pythonopenscad/_path_import` together. If the converter's dependencies change,
+update the corresponding entries in `pyproject.toml` and refresh `uv.lock`.
+The regular Python OpenSCAD wheel and source archive carry the private copy.
+Release builds use the checked-in files and need no checkout of the converter
+repository or separate converter release. The release checker runs the SVG and DXF
+import tests against an installed wheel.
+
 <!-- gearu:release:start -->
 ## Gearu Release Process
 

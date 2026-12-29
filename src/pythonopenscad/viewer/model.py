@@ -1,4 +1,5 @@
 import sys
+from dataclasses import replace
 import numpy as np
 import manifold3d as m3d
 from datatrees import datatree, dtfield, Node
@@ -26,6 +27,9 @@ class Model:
     normal_offset: int = 7
     stride: int = 10
     material_name: str | None = None
+    normal_source: m3d.Manifold | None = dtfield(
+        default=None, kw_only=True, repr=False, compare=False
+    )
 
     def __post_init__(self):
         """
@@ -86,7 +90,61 @@ class Model:
         flattened_vertex_data = vertex_data.reshape(-1)
 
         # Create a model from the vertex data
-        return Model(flattened_vertex_data, has_alpha_lt1=has_alpha_lt1)
+        return Model(flattened_vertex_data, has_alpha_lt1=has_alpha_lt1, normal_source=manifold)
+
+    def _provided_normal_mask(self, vertices):
+        normals = vertices[:, self.normal_offset:self.normal_offset + 3]
+        if normals.shape[1] != 3:
+            return np.zeros(len(vertices), dtype=bool)
+        return np.isfinite(normals).all(axis=1) & np.any(normals != 0, axis=1)
+
+    def provided_normal_coverage(self):
+        """Return whether any normals are stored and whether any are missing."""
+        vertices = self.data.reshape(-1, self.stride)[:self.num_points]
+        stored = self._provided_normal_mask(vertices)
+        return bool(stored.any()), bool((~stored).any())
+
+    def with_face_normals(self, *, missing_only=False):
+        """Return render-only data with one winding-derived normal per triangle."""
+        vertices = self.data.reshape(-1, self.stride)
+        if not len(vertices):
+            return self
+        mask = ~self._provided_normal_mask(vertices) if missing_only else slice(None)
+        if missing_only and not mask.any():
+            return self
+
+        # Work directly on the viewer's final winding. This avoids a second
+        # Manifold property mesh and preserves vertex order, color and alpha.
+        count = min(len(vertices), self.num_points) // 3 * 3
+        corners = vertices[:count, self.position_offset:self.position_offset + 3]
+        triangles = corners.astype(np.float64).reshape(-1, 3, 3)
+        vectors = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+        lengths = np.linalg.norm(vectors, axis=1, keepdims=True)
+        unit = np.broadcast_to((0., 0., 1.), vectors.shape).copy()
+        np.divide(vectors, lengths, out=unit, where=np.isfinite(lengths) & (lengths > 0))
+        normals = np.broadcast_to((0., 0., 1.), (len(vertices), 3)).copy()
+        normals[:count] = np.repeat(unit, 3, axis=0)
+
+        pad = max(0, self.normal_offset + 3 - self.stride)
+        data = np.pad(vertices, ((0, 0), (0, pad))) if pad else vertices.copy()
+        data[mask, self.normal_offset:self.normal_offset + 3] = normals[mask]
+        return replace(self, data=data.reshape(-1), stride=data.shape[1], normal_source=None)
+
+    def with_computed_normals(self):
+        """Recalculate angle-threshold normals without using provided directions."""
+        if self.normal_source is not None:
+            mesh = self.normal_source.calculate_normals().to_mesh()
+            corners = mesh.vert_properties[mesh.tri_verts.reshape(-1)]
+            vertices = self.data.reshape(-1, self.stride)
+            position_slice = slice(self.position_offset, self.position_offset + 3)
+            # Only transfer corner normals when the triangle order and winding
+            # still match the viewer's original positions.
+            if np.array_equal(corners[:, :3], vertices[:, position_slice]):
+                data = vertices.copy()
+                data[:, self.normal_offset:self.normal_offset + 3] = corners[:, 3:6]
+                return replace(self, data=data.reshape(-1), normal_source=None)
+        return self.with_face_normals()
+
 
     def num_triangles(self) -> int:
         return len(self.data) // (3 * self.stride)

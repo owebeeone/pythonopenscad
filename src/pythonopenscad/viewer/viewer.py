@@ -12,6 +12,7 @@ Use the ESC key to close the viewer (already implemented)
 import time
 import numpy as np
 import ctypes
+from enum import Enum
 import os
 import sys
 from typing import Any, Iterable, Iterator, List, Optional, Tuple, Union, Dict, Callable, ClassVar
@@ -21,6 +22,7 @@ import signal
 from datetime import datetime
 import manifold3d as m3d
 
+from pythonopenscad.viewer._help_overlay import draw_help_overlay, help_columns
 from pythonopenscad.viewer.basic_models import (
     create_colored_test_cube,
     create_triangle_model,
@@ -43,6 +45,12 @@ from pyglm import glm
 from pythonopenscad.viewer.viewer_base import ViewerBase
 
 #PYOPENGL_VERBOSE = True
+
+
+class NormalMode(Enum):
+    PROVIDED = "Provided normals"
+    COMPUTED = "Computed normals"
+    FACE = "Face normals"
 
 
 @datatree
@@ -75,38 +83,16 @@ class Viewer(ViewerBase):
     projection_mode: str = dtfield(default="perspective")  # 'perspective' or 'orthographic'
     ortho_scale: float = dtfield(default=20.0)  # World-space width for ortho view
 
-    VIEWER_HELP_TEXT = """
-    Mouse Controls:
-     Left button drag: Rotate camera
-     Right button drag: Pan camera
-     Left+Right drag or Middle drag or Wheel (not on mac):
-         Perspective: zoom / Orthographic: scale
-    
-    Keyboard Controls:
-     A - Toggle multisampling antialiasing (MSAA)
-     B - Toggle backface culling
-     W - Toggle wireframe mode
-     Z - Toggle Z-buffer occlusion for wireframes
-     C - Toggle coalesced model mode (improves transparency rendering)
-     H - Toggle shader-based rendering (modern vs. legacy mode)
-     O - Toggle Orthographic/Perspective projection
-     D - Print diagnostic information about OpenGL capabilities
-     P - Print detailed shader program diagnostics
-     R - Reset view
-     X - Toggle bounding box (off/wireframe/solid)
-     S - Save screenshot
-     + - Toggle axes visibility
-     G - Toggle axes graduation ticks
-     V - Toggle axes graduation values
-     E - Toggle edge effect rotation interaction
-     T - Toggle axes stipple (dashed negative axes)
-     F - Toggle polygon offset for wireframes
-     [ / ] - Select previous / next material
-     M - Toggle selected material, 1-9 - Toggle by number, 0 - Show all
-     ESC - Close viewer
-     = - Zoom in (keyboard alternative to mouse wheel)
-     - - Zoom out (keyboard alternative to mouse wheel)
-    """
+    normal_mode: NormalMode = dtfield(default=NormalMode.PROVIDED, init=False)
+    _provided_normal_materials: set[str | None] = dtfield(default_factory=set, init=False, repr=False)
+    _missing_normal_materials: set[str | None] = dtfield(default_factory=set, init=False, repr=False)
+    _computed_normal_materials: set[str | None] = dtfield(default_factory=set, init=False, repr=False)
+    _normal_variants: dict[NormalMode, list[Model]] = dtfield(default_factory=dict, init=False, repr=False)
+    _show_help: bool = dtfield(default=False, init=False)
+    _held_help_keys: set[bytes | int] = dtfield(default_factory=set, init=False)
+    _keyboard_tracks_release: bool = dtfield(default=False, init=False)
+    _special_tracks_release: bool = dtfield(default=False, init=False)
+    _wheel_available: bool = dtfield(default=False, init=False)
 
     hidden: bool = dtfield(default=False, kw_only=True)
 
@@ -158,16 +144,7 @@ class Viewer(ViewerBase):
                 print(f"Viewer: Error requesting OpenGL 3.0 context version: {e}")
 
         # --- Model Preparation (can happen before window creation) ---
-        self._set_materials(self.models)
-        self.original_models = self.models  # Store original models
-        if self.models and self.use_coalesced_models:
-            opaque_model, transparent_model = Model.create_coalesced_models(self.models)
-            self.models = []
-            if opaque_model.num_points > 0:
-                self.models.append(opaque_model)
-            if transparent_model.num_points > 0:
-                self.models.append(transparent_model)
-        # If use_coalesced_models is False, keep original models as-is
+        self._set_models(self.models)
         # -----------------------------------------------------------
 
         # --- Camera Setup (based on models, before window) ---
@@ -260,6 +237,7 @@ class Viewer(ViewerBase):
 
     def close(self):
         """Close the viewer."""
+        self._discard_normal_variants()
         # Avoid calling glut functions if the window doesn't exist or GLUT isn't initialized
         if self.window_id is not None and Viewer._initialized:
             try:
@@ -368,8 +346,7 @@ class Viewer(ViewerBase):
 
         # Make sure we're operating on the correct window
         glut.glutSetWindow(self.window_id)
-        if self.material_names:
-            glut.glutSetWindowTitle(self._material_title().encode())
+        self._update_title()
 
         # Register callbacks
         glut.glutDisplayFunc(self._display_callback)
@@ -378,11 +355,19 @@ class Viewer(ViewerBase):
         glut.glutMotionFunc(self._motion_callback)
         try:
             glut.glutMouseWheelFunc(self._wheel_callback)
+            self._wheel_available = True
         except Exception as e:
             if PYOPENGL_VERBOSE:
                 print(f"Viewer: Error registering mouse wheel callback: {e}")
 
         glut.glutKeyboardFunc(self._keyboard_callback)
+        glut.glutSpecialFunc(self._special_callback)
+        self._keyboard_tracks_release = bool(glut.glutKeyboardUpFunc)
+        if self._keyboard_tracks_release:
+            glut.glutKeyboardUpFunc(self._keyboard_up_callback)
+        self._special_tracks_release = bool(glut.glutSpecialUpFunc)
+        if self._special_tracks_release:
+            glut.glutSpecialUpFunc(self._special_up_callback)
 
         # Immediate redisplay to ensure display callback is triggered
         glut.glutPostRedisplay()
@@ -652,7 +637,6 @@ class Viewer(ViewerBase):
 
         try:
             # Start the main loop
-            print(Viewer.VIEWER_HELP_TEXT)
             self.run_without_ctrlc_handler()
         except KeyboardInterrupt:
             # Handle Ctrl+C
@@ -1015,7 +999,7 @@ class Viewer(ViewerBase):
             print(f"OpenGL {self.gl_ctx.opengl_version} | {self._get_rendering_status()}")
             self._status_printed = True
 
-    def _display_callback(self, *, offscreen=False):
+    def _display_callback(self, *, offscreen=False, normal_mode=None):
         """GLUT display callback."""
         try:
             # Print status once when rendering starts
@@ -1032,7 +1016,9 @@ class Viewer(ViewerBase):
 
             # Track whether any models rendered successfully
             rendering_success = False
-            visible = self._visible_models()
+            if normal_mode is None:
+                normal_mode = NormalMode.PROVIDED if offscreen else self.normal_mode
+            visible = self._visible_models(normal_mode)
 
             try:
                 # Set up view
@@ -1208,7 +1194,7 @@ class Viewer(ViewerBase):
                 self.axes_renderer.draw(self)
 
             if not offscreen:
-                glut.glutSwapBuffers()
+                self._present_frame()
 
         except Exception:
             if offscreen:
@@ -1222,10 +1208,26 @@ class Viewer(ViewerBase):
                 else:
                     self._render_absolute_fallback()
 
-                glut.glutSwapBuffers()
+                self._present_frame()
             except Exception:
                 # At this point there's not much more we can do
                 pass
+
+    def _present_frame(self):
+        if self._show_help:
+            columns = help_columns(
+                wheel=self._wheel_available,
+                msaa=self._multisample_supported,
+                shaders=bool(self.gl_ctx.has_shader and self.shader_program),
+                materials=len(self.material_names),
+            )
+            try:
+                _, _, width, height = gl.glGetIntegerv(gl.GL_VIEWPORT)
+                draw_help_overlay(columns, int(width), int(height), self._normal_mode_label())
+            except Exception as exc:
+                if PYOPENGL_VERBOSE:
+                    print(f"Viewer: Error drawing help overlay: {exc}")
+        glut.glutSwapBuffers()
 
     def get_projection_mat(self) -> glm.mat4:
         """Get the current projection matrix based on the projection mode."""
@@ -1576,8 +1578,97 @@ class Viewer(ViewerBase):
         if self.material_names:
             self.use_coalesced_models = False
 
-    def _visible_models(self):
-        return [m for m in self.models if m.material_name not in self.hidden_materials]
+    def _set_models(self, models):
+        self._set_materials(models)
+        self.original_models = models
+        previously_provided = bool(self._provided_normal_materials)
+        self._provided_normal_materials = set()
+        self._missing_normal_materials = set()
+        self._computed_normal_materials = set()
+        for model in models:
+            provided, missing = model.provided_normal_coverage()
+            if model.normal_source is not None and model.num_points:
+                self._computed_normal_materials.add(model.material_name)
+            if provided:
+                self._provided_normal_materials.add(model.material_name)
+            if missing:
+                self._missing_normal_materials.add(model.material_name)
+        if not self._provided_normal_materials:
+            self.normal_mode = NormalMode.FACE
+        elif not previously_provided:
+            self.normal_mode = NormalMode.PROVIDED
+        self.models = self._prepare_models(
+            [model.with_face_normals(missing_only=True) for model in models]
+        )
+
+    def _prepare_models(self, models):
+        if self.use_coalesced_models and models:
+            return [model for model in Model.create_coalesced_models(models) if model.num_points]
+        return models
+
+    def _discard_normal_variants(self):
+        if not self._normal_variants or not self.window_id:
+            self._normal_variants.clear()
+            return
+        previous = glut.glutGetWindow()
+        if previous != self.window_id:
+            glut.glutSetWindow(self.window_id)
+        try:
+            for models in self._normal_variants.values():
+                for model in models:
+                    model.delete()
+            self._normal_variants.clear()
+        finally:
+            if previous and previous != self.window_id:
+                glut.glutSetWindow(previous)
+
+    def _visible_models(self, normal_mode=NormalMode.PROVIDED):
+        if normal_mode is NormalMode.COMPUTED and not self._computed_normal_materials:
+            normal_mode = NormalMode.FACE
+
+        models = self.models
+        use_variant = normal_mode is NormalMode.COMPUTED or (
+            normal_mode is NormalMode.FACE and self._provided_normal_materials
+        )
+        if use_variant:
+            models = self._normal_variants.get(normal_mode)
+            if models is None:
+                if normal_mode is NormalMode.FACE:
+                    variants = [model.with_face_normals() for model in self.original_models]
+                else:
+                    variants = [model.with_computed_normals() for model in self.original_models]
+                models = self._prepare_models(variants)
+                for model in models:
+                    model.initialize_gl_resources()
+                self._normal_variants[normal_mode] = models
+        return [model for model in models if model.material_name not in self.hidden_materials]
+
+    def _normal_mode_label(self):
+        provided_visible = self._provided_normal_materials - self.hidden_materials
+        missing_visible = self._missing_normal_materials - self.hidden_materials
+        if self.normal_mode is NormalMode.COMPUTED:
+            if not (self._computed_normal_materials - self.hidden_materials):
+                return "Face normals (computed fallback)"
+        elif missing_visible and not provided_visible:
+            return "Face normals (fallback)"
+        elif self.normal_mode is NormalMode.PROVIDED and missing_visible:
+            return "Provided normals (face fallback)"
+        return self.normal_mode.value
+
+    def _update_title(self):
+        title = self._material_title() if self.material_names else self.title
+        glut.glutSetWindowTitle(f"{title} | {self._normal_mode_label()}".encode())
+
+    def cycle_normals(self):
+        if self._provided_normal_materials:
+            modes = tuple(NormalMode)
+        elif self._computed_normal_materials:
+            modes = (NormalMode.COMPUTED, NormalMode.FACE)
+        else:
+            return
+        self.normal_mode = modes[(modes.index(self.normal_mode) + 1) % len(modes)]
+        self._update_title()
+        glut.glutPostRedisplay()
 
     def _material_title(self):
         name = self.material_names[self.material_index]
@@ -1605,13 +1696,35 @@ class Viewer(ViewerBase):
 
     def _keyboard_callback(self, key, x, y):
         """GLUT keyboard callback."""
+        if key == b"?" or (key == b"/" and glut.glutGetModifiers() == glut.GLUT_ACTIVE_SHIFT):
+            self._help_key_pressed(b"?", self._keyboard_tracks_release)
+            return
         if self._material_key(key):
-            glut.glutSetWindowTitle(self._material_title().encode())
+            self._update_title()
             glut.glutPostRedisplay()
             return
         func = KEY_BINDINGS.get(key)
         if func:
             func(self)
+
+    def _help_key_pressed(self, key, tracks_release):
+        if key in self._held_help_keys:
+            return
+        if tracks_release:
+            self._held_help_keys.add(key)
+        toggle_help(self)
+
+    def _keyboard_up_callback(self, key, x, y):
+        # Releasing Shift before the punctuation key can report an unshifted slash.
+        if key in (b"?", b"/"):
+            self._held_help_keys.discard(b"?")
+
+    def _special_callback(self, key, x, y):
+        if key == glut.GLUT_KEY_F1:
+            self._help_key_pressed(key, self._special_tracks_release)
+
+    def _special_up_callback(self, key, x, y):
+        self._held_help_keys.discard(key)
 
     def _reset_view(self):
         """Reset camera and model transformations to defaults."""
@@ -1885,23 +1998,12 @@ class Viewer(ViewerBase):
 
     def update_models(self, models: List[Model]):
         """Update the models displayed by the viewer and re-initialize GL resources."""
+        self._discard_normal_variants()
         # Clean up old model resources first
         for old_model in self.models:
             old_model.delete()
 
-        self._set_materials(models)
-        self.original_models = models
-
-        # Create new set of models (coalesced or original)
-        if self.use_coalesced_models and models:
-            opaque_model, transparent_model = Model.create_coalesced_models(models)
-            self.models = []
-            if opaque_model.num_points > 0:
-                self.models.append(opaque_model)
-            if transparent_model.num_points > 0:
-                self.models.append(transparent_model)
-        else:
-            self.models = models
+        self._set_models(models)
 
         # Recompute scene bounds and reset camera
         self._compute_scene_bounds()
@@ -2003,8 +2105,8 @@ class Viewer(ViewerBase):
                 print(f"Viewer: Failed to save image buffer: {str(e)}", file=sys.stderr)
             raise  # Re-raise to indicate failure
 
-    def offscreen_render(self, filename: str):
-        """Renders the model to an offscreen buffer and saves the screen as a PNG image."""
+    def offscreen_render(self, filename: str, *, normal_mode: NormalMode = NormalMode.PROVIDED):
+        """Save an offscreen PNG, using provided normals unless explicitly overridden."""
         if self.window_id is None or not Viewer._initialized:
             raise RuntimeError(
                 "Viewer window is not initialized. Offscreen rendering requires an active OpenGL context."
@@ -2062,7 +2164,7 @@ class Viewer(ViewerBase):
             gl.glViewport(0, 0, self.width, self.height)
 
             # Use the same shaders, lighting and visibility as the interactive view.
-            self._display_callback(offscreen=True)
+            self._display_callback(offscreen=True, normal_mode=normal_mode)
 
             # Read pixels
             buffer = gl.glReadPixels(0, 0, self.width, self.height, gl.GL_RGB, gl.GL_UNSIGNED_BYTE)
@@ -2374,9 +2476,16 @@ def save_screenshot(viewer: Viewer):
         print(f"Error saving screenshot: {e}")
 
 
+@keybinding(b"N")
+@keybinding(b"n")
+def cycle_normals(viewer: Viewer):
+    viewer.cycle_normals()
+
+
 @keybinding(b"?")
-def print_help(viewer: Viewer):
-    print(Viewer.VIEWER_HELP_TEXT)
+def toggle_help(viewer: Viewer):
+    viewer._show_help = not viewer._show_help
+    glut.glutPostRedisplay()
 
 
 @keybinding(b"o")
@@ -2396,7 +2505,7 @@ class TestKeybindings:
     secs: float = dtfield(default=2)
     viewer: Viewer = dtfield(default=None, init=False)
     _cycle: Iterator = dtfield(default=None, init=False)
-    skip_keys: Tuple[bytes, ...] = (b"*", b"&", b"\x1b")
+    skip_keys: Tuple[bytes, ...] = (b"*", b"&", b"\x1b", b"N")
 
     def do_cycle(self, viewer: Viewer):
         if self._cycle is None:

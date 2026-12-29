@@ -13,6 +13,7 @@ from pythonopenscad.modifier import (
     RendererBase,
     get_fragments_from_fn_fa_fs,
 )
+from pythonopenscad._path_sweep import CurveProfile, edge_divisions, with_curve_normals
 from pythonopenscad.render_cache import RenderCache
 from pythonopenscad.text_render import render_text
 from stl import mesh, Mode
@@ -629,6 +630,7 @@ class RenderContextManifold(RenderContext[m3d.Manifold]):
 @dataclass
 class RenderContextCrossSection(RenderContext[m3d.CrossSection]):
     MANIFOLD_CLASS = m3d.CrossSection
+    curve_profile: CurveProfile | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         for solid in self.solid_objs:
@@ -1138,6 +1140,10 @@ class M3dRenderer(RendererBase):
         solids = tuple(chain.from_iterable(op._apply_and_merge(op.get_solids) for op in ops))
         shells = tuple(chain.from_iterable(op._apply_and_merge(op.get_shells) for op in ops))
         regions = tuple(chain.from_iterable(op._world_debug_regions() for op in ops))
+        if cls is RenderContextCrossSection and len(ops) == 1 and ops[0].curve_profile is not None:
+            matrix = ops[0].transform_mat[np.ix_((0, 1, 3), (0, 1, 3))]
+            return cls(self, IDENTITY_TRANSFORM, solids, shells, regions,
+                       curve_profile=ops[0].curve_profile.transformed(matrix))
         return cls(self, IDENTITY_TRANSFORM, solids, shells, regions)
 
     def intersection(
@@ -1168,16 +1174,32 @@ class M3dRenderer(RendererBase):
         self, posc_obj: PoscRendererBase, file: str, layer: str, convexity: int
     ) -> RenderContextManifold | RenderContextCrossSection:
         suffix = Path(file).suffix.lower().lstrip(".") if file else ""
+        if suffix in ("svg", "dxf"):
+            return RenderStateCheckCrossSection.check(
+                self, posc_obj, lambda: self._import_planar_file(file, suffix, layer)
+            )
         check = (RenderStateCheckCrossSection if self.EXTENSION_MAP.get(suffix)
                  is RenderContextCrossSection else RenderStateCheckManifold)
         return check.check(self, posc_obj, lambda: self._import_file(file, layer, convexity))
 
+    def _import_planar_file(self, file: str, suffix: str, layer: str) -> RenderContextCrossSection:
+        from pythonopenscad._path_import._dxf import _dxf_profile
+        from pythonopenscad._path_import._svg import _svg_profile
+
+        contours, curves = _dxf_profile(file, layer=layer) if suffix == "dxf" else _svg_profile(file)
+        if not contours:
+            return RenderContextCrossSection(self)
+        source = None
+        if curves is not None:
+            source = CurveProfile(tuple(np.asarray(ring) for ring in contours), curves, np.eye(3))
+        return RenderContextCrossSection(self, solid_objs=(m3d.CrossSection(contours),),
+                                         curve_profile=source)
+
     def _import_file(self, file: str, layer: str, convexity: int) -> RenderContextManifold:
-        # Layer selects DXF geometry and convexity affects OpenSCAD preview only.
         if not file:
             raise ValueError("Import requires a filename")
         if Path(file).suffix.lower() != ".stl":
-            raise NotImplementedError(f"Manifold import supports only STL files: {file}")
+            raise NotImplementedError(f"Manifold import supports STL, SVG paths, and DXF outlines: {file}")
 
         try:
             blocks = [part.vectors for part in mesh.Mesh.from_multi_file(
@@ -1422,7 +1444,8 @@ class M3dRenderer(RendererBase):
         scale: tuple[float, float] | float | None = None,
         fn: float | None = None,
     ) -> RenderContextManifold:
-        ctxt = self._union(contexts).to_single_solid()
+        combined = self._union(contexts)
+        ctxt = combined.to_single_solid()
         if not ctxt.get_solids() and not ctxt.get_shells():
             return RenderContextManifold(self)
         if not isinstance(ctxt, RenderContextCrossSection):
@@ -1435,9 +1458,14 @@ class M3dRenderer(RendererBase):
         slices = (16 if twist else 1) if slices is None else slices
 
         def extrude(profile):
-            if twist:
-                profile = self._segment_cross_section(profile, twist, slices)
-            return profile.extrude(height, slices, -twist, scale)
+            segmented = self._segment_cross_section(profile, twist, slices) if twist else profile
+            manifold = segmented.extrude(height, slices, -twist, scale)
+            if combined.curve_profile is not None:
+                analytic = with_curve_normals(manifold, combined.curve_profile, profile.to_polygons(),
+                                              height, twist, slices, scale)
+                if analytic is not None:
+                    return set_property(analytic, self.color_prop, self.COLOR_PROP_INDEX)
+            return self._apply_properties(manifold)
 
         def source_point(point):
             fraction = point[2] / height if height else 0.0
@@ -1449,10 +1477,10 @@ class M3dRenderer(RendererBase):
             return np.array([c * point[0] - sin * point[1],
                              sin * point[0] + c * point[1]]) / factors
 
-        result = self._extrude_planar(ctxt, extrude, source_point)
+        result = self._extrude_planar(ctxt, extrude, source_point, properties_applied=True)
         return result.translate([0, 0, -height / 2]) if center else result
 
-    def _extrude_planar(self, ctxt, operation, source_point):
+    def _extrude_planar(self, ctxt, operation, source_point, *, properties_applied=False):
         """Generate solid geometry once; DEBUG changes only existing vertex alpha.
 
         Existing triangles interpolate alpha at highlight boundaries. We do not
@@ -1469,7 +1497,9 @@ class M3dRenderer(RendererBase):
         def build(profile, alpha=None):
             if profile.is_empty():
                 return ()
-            manifold = self._apply_properties(operation(profile))
+            manifold = operation(profile)
+            if not properties_applied:
+                manifold = self._apply_properties(manifold)
             if alpha is not None:
                 manifold = self._apply_alpha(alpha, manifold)
             return (manifold,)
@@ -1510,9 +1540,7 @@ class M3dRenderer(RendererBase):
                 # Calculate the length of the segment.
                 length = np.linalg.norm(point - last_point) * twist_factor
                 if length > 1.0:
-                    count = int(length)
-                    if count > slices:
-                        count = slices
+                    count = edge_divisions(length, slices)
                     for i in range(count - 1):
                         new_poly.append(last_point + (point - last_point) * (i + 1) / count)
                     new_poly.append(point)

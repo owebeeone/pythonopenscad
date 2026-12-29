@@ -16,8 +16,10 @@ highlight alpha; collapsed extrusion apices conservatively retain that alpha.
 
 # Introduction
 
-The primary client for PythonOpenScad is [anchorSCAD](https://github.com/owebeeone/anchorscad), which is a library for generating models from Python code with much easier metaphors for building complex models (holes vs difference, composite shapes,
-multi-material and multi-part models, path builders, and a whole lot more). PythonOpenScad aims to provide a robust API for both script generation and direct mesh manipulation.
+Build models in Python from primitives such as cubes and cylinders. Position
+them with transforms and combine them with Boolean operations such as union and
+difference. Use the same model to generate OpenSCAD source or evaluate the
+geometry directly with Manifold.
 
 # Installation
 
@@ -58,7 +60,9 @@ rc.write_solid_stl("mystl.stl")
 posc_main([make_model])
 ```
 
-![PythonOpenSCAD example snapshot](assets/example_screenshot.png)
+![Sphere with a cubic recess and a narrow square bore](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/example_screenshot.png)
+
+Download the starter solid as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/starter-sphere.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/starter-sphere.3mf).
 
 Note posc_main() takes a list of model generator functions with the expectation
 that your source code has functions for various models allowing for easier 
@@ -105,7 +109,9 @@ Note that the OpenScad script above is all using floating point numbers. This is
 
 If you paste this code into OpenScad you get this:
 
-![OpenScad example](assets/text_example.png)
+![OpenSCAD render of the extruded text Hello world!](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/text_example.png)
+
+Download the extruded text as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/hello-world.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/hello-world.3mf).
 
 ## Generate files from one model
 
@@ -123,6 +129,10 @@ written = generate_resources(
 )
 ```
 
+![The generated part.png showing the rectangular solid and graduated axes](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/resource_part.png)
+
+Download the rectangular part as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/rectangular-part.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/rectangular-part.3mf).
+
 Pass only the filenames you need. A SCAD-only request skips mesh generation.
 PNG, STL and 3MF reuse one evaluation of the 3D model. PNG includes reference
 geometry, STL merges printable regions and 3MF keeps materials separate.
@@ -131,10 +141,46 @@ reference-only models skip printable files and leave existing files untouched.
 
 Use `axes=False` to hide the graduated axes. The image dimensions are in pixels.
 
+## Cache geometry across related models
+
+Use one `RenderSession` when exporting an assembly, its parts, or several
+variants with shared shapes. The Manifold renderer can reuse geometry from
+matching shapes across calls, even when the shapes are separate Python objects.
+Each call still writes the requested files.
+
+```python
+from pythonopenscad import Color, Cube, Cylinder, LazyUnion, RenderSession
+
+base = Color("royalblue")(
+    Cube([20, 14, 3]) - Cylinder(h=5, r=2).translate([4, 7, -1])
+)
+lid = Color("crimson")(Cube([12, 14, 2]).translate([8, 0, 3]))
+assembly = LazyUnion()(base, lid)
+
+with RenderSession() as session:
+    session.generate_resources(assembly, three_mf="whole.3mf")
+    session.generate_resources(base, stl="base.stl")
+    session.generate_resources(lid, stl="lid.stl")
+```
+
+![Blue base with a round hole and a red lid over the opposite end](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/cached_assembly.png)
+
+Download the assembled model as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/cached-whole.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/cached-whole.3mf).
+The individual parts are available as [base STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/cached-base.stl) and [lid STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/cached-lid.stl).
+
+The assembly and the individual exports use the same base and lid geometry.
+Use one session per batch and access it from one thread at a time. Leaving the
+`with` block clears its in-memory cache. Files, render contexts and meshes it
+already produced remain usable. Edits to models between renders are picked up.
+Reuse depends on the shape and render settings, including colour. Some nested
+transforms and Boolean operations are evaluated again in their model context.
+
 ## Labelled components and GLB
 
-GLB files are for viewing. Many 3D viewers and Blender open them, and they keep
-materials and colours. To identify things in a model, give each region a
+GLB is for viewing in tools such as Blender. It keeps materials and colours
+and preserves provided per-vertex shading normals recorded on the mesh, including
+path-derived directions and split normals at sharp edges. Use STL or 3MF for
+printable geometry. To identify things in a model, give each region a
 `Component`. An `Ontology` says what the names mean, as links from a name to a
 broader one. A name can have several broader ones.
 
@@ -152,6 +198,11 @@ model.setDescriptor(Ontology((
     ("ceramic capacitor", "capacitor"))))
 generate_resources(model, glb="board.glb", three_mf="board.3mf")
 ```
+
+![A small capacitor block at one corner of a square board](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/labelled_board.png)
+
+Download the board as a [merged STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/labelled-board.stl) or a
+[3MF with component and material information](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/labelled-board.3mf).
 
 In GLB, each component is a node with its id, label and data in `extras`. The
 ontology is in the `extras` of the scene, under `anchorscad`. In 3MF, each
@@ -171,6 +222,10 @@ from pythonopenscad import Cube, generate_resources
 generate_resources(Cube(10), stl="cube.stl", three_mf="cube.3mf")
 ```
 
+![The cube exported by the display-free rendering example](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/headless_cube.png)
+
+Download the cube as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/cube.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/cube.3mf).
+
 For PNG previews, `generate_resources` manages the graphics context. The
 same settings apply when AnchorSCAD Runner calls it.
 
@@ -187,6 +242,121 @@ and closes it afterwards. For windowless PNGs on Windows, use
 
 [Windowless Linux and macOS experiments](MANIFOLD4.md#windowless-png-experiments)
 describe the tested alternatives. Neither is selectable in the current API.
+
+## Viewer normal modes
+
+Press `N` in the desktop viewer to cycle through the available normal modes.
+Press `?` to open the controls overlay and see the active mode.
+
+| Mode | Shading |
+| --- | --- |
+| Provided | Uses the normals stored on the mesh and falls back to face normals where they are missing. |
+| Computed | Recalculates normals from the mesh using an angle threshold for creases. |
+| Face | Uses a single normal per triangle. |
+
+The viewer starts in Provided mode when the mesh carries usable normals. With
+no usable normals, it starts in Face mode and offers Computed mode when it can
+derive normals from the mesh. These controls affect lighting on the same geometry.
+
+### Twist and taper an SVG profile
+
+Download [production-crease.svg](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/profiles/production-crease.svg).
+Two circular arcs in the outline meet to form the crease. This 6.5 mm
+extrusion twists by 40° (`twist=-40`) and scales the top independently to
+1.35× in X and 0.70× in Y.
+
+Save this as `twist_taper.py` beside the SVG and run
+`python twist_taper.py --view` from that directory.
+
+```python
+from pythonopenscad import Color, Import, Linear_Extrude
+from pythonopenscad.posc_main import posc_main
+
+def make_model():
+    profile = Import("production-crease.svg").translate([-12, -12, 0])
+    solid = Linear_Extrude(height=6.5, twist=-40, scale=(1.35, 0.70), slices=11)(profile)
+    return Color(c=[0.33, 0.68, 0.73])(solid)
+
+if __name__ == "__main__":
+    posc_main([make_model])
+```
+
+![Flat source SVG profile with markers at the two joins between the circular arcs](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/profiles/production-crease.png)
+
+The markers show where the arcs meet in the flat profile.
+
+![The same twisted, tapered extrusion in Provided, Computed, and Face normal modes](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/viewer-normals.png)
+
+Press `N` and follow the diagonal crease down the front. **Provided** retains
+the split normals where the two arcs meet. **Computed** smooths across that
+crease. **Face** shows the individual triangles.
+
+In the direct renderer, `Linear_Extrude` now generates analytic side normals
+for imported SVG or DXF profiles with verifiable curve boundaries. It preserves
+distinct tangent directions at creases and uses geometry-derived normals when
+a boundary changes or a tapered tip collapses. See
+[Normals for extruded outlines](https://github.com/owebeeone/pythonopenscad/blob/master/MANIFOLD4.md#normals-for-extruded-outlines).
+
+## Import SVG and DXF profiles
+
+`Import` reads filled SVG paths and closed planar DXF outlines as 2D geometry.
+Use the profiles in Boolean operations or extrude them for direct Manifold
+export. Run these examples from the directory containing the downloaded files.
+
+### Import a filled SVG
+
+Download [filled-profile.svg](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/profiles/filled-profile.svg).
+The sample uses an even-odd fill to cut three holes out of a rounded plate.
+
+```python
+from pythonopenscad import Import, Linear_Extrude, generate_resources
+
+svg_part = Linear_Extrude(height=2)(Import("filled-profile.svg"))
+generate_resources(svg_part, three_mf="svg-plate.3mf")
+```
+
+![Extruded SVG plate with rounded corners and three round holes](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/svg-profile.png)
+
+The importer supports filled paths, nested groups with affine transforms,
+lines, elliptical arcs, quadratic and cubic Béziers, and both `nonzero` and
+`evenodd` fill rules. Convert basic shapes, text and references to paths.
+Convert strokes to filled outlines when their width should become geometry.
+Direct import uses millimetres and a 0.01 mm curve tolerance.
+
+### Import a planar DXF
+
+Download [hatch-outline.dxf](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/profiles/hatch-outline.dxf).
+The sample has an outer boundary and two holes embedded in a hatch on layer `0`.
+
+```python
+from pythonopenscad import Import, Linear_Extrude, generate_resources
+
+dxf_part = Linear_Extrude(height=2)(Import("hatch-outline.dxf", layer="0"))
+generate_resources(dxf_part, three_mf="dxf-plate.3mf")
+```
+
+![Extruded DXF hatch outline with two round holes](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/dxf-profile.png)
+
+Use `layer` to match a layer name exactly, or omit it to read all model-space
+layers. The importer works in the XY plane at Z = 0 and uses the drawing's raw
+coordinates. A missing layer produces an empty profile. Open edges must connect
+unambiguously into closed outlines.
+
+- Use lightweight or unfitted legacy 2D polylines with bulges, lines, arcs,
+  circles, ellipses, or splines. Spline support covers degrees 1–25, including
+  rational curves with finite positive weights and periodic curves with control
+  points and knots.
+- Planar inserts expand nested blocks and arrays. Hatch entities contribute
+  embedded boundaries and holes. Linked standalone and embedded copies of a
+  boundary count once. Hatch patterns, annotations and 3D geometry are outside
+  the profile importer’s scope.
+
+Use direct Manifold export for these DXF profiles. Generated SCAD keeps the
+original OpenSCAD `import()` call. OpenSCAD uses its own importer and can
+reject files with `SPLINE` or `HATCH` entities that render directly in Python.
+
+See the [geometry import reference](https://github.com/owebeeone/pythonopenscad/blob/master/MANIFOLD4.md#geometry-import)
+for coordinate conventions, tolerances and format limits.
 
 ## Portable 3MF export
 
@@ -212,6 +382,11 @@ cap.setDescriptor(Material("Cap"))
 model = LazyUnion()(body, cap).setMetadataName("Housing")
 write_3mf(model, "assembly.3mf")
 ```
+
+![A red cap on a blue housing body](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/housing_assembly.png)
+
+Download the printable housing as a [merged STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/housing.stl) or a
+[two-material 3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/housing.3mf).
 
 The result is one assembly with two meshes meeting at Z = 10 mm.
 Portable files contain material names and display colours. Assign printer
@@ -240,6 +415,11 @@ write_3mf(guided, "portable.3mf")
 write_3mf(guided, "slicer.3mf", slicer_references=True)
 ```
 
+![The blue and red housing beside a tall, separate reference anchor](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/housing_reference.png)
+
+Download the printable body and cap as a [merged STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/housing.stl) or a
+[portable two-material 3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/housing.3mf).
+
 Portable output stores each reference as an unbuilt `other` object. Readers
 may hide it. For OrcaSlicer and PrusaSlicer, use `slicer_references=True`
 or `--3mf --slicer-references` to show references as separate build items
@@ -250,9 +430,12 @@ and print the helpers. Check the sliced preview before printing.
 
 ### Use an OrcaSlicer template
 
+Download the printable body and cap as a [merged STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/housing.stl) or a
+[portable two-material 3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/housing.3mf).
+
 Start with a trusted, unsliced project saved as `printer.3mf` with at
 least two filament slots. A single placeholder object is enough. Run this
-after the housing example and use a new output path.
+after the [housing example](#write-a-two-material-assembly) and use a new output path.
 
 ```python
 from anchorscad_lib.threemf.orca import OrcaProject
@@ -349,6 +532,10 @@ module my_module_1() {
 } // end module my_module_1
 ```
 
+![Three rows of extruded text produced by the OpenSCAD module calls](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/module_text.png)
+
+Download the three rows of extruded text as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/module-text.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/module-text.3mf).
+
 Notably, the module functionality is used by AnchorScad for managing multi material and multi part models. Each part/material pair will result in a module. When assembling a model, AnchorScad will combine these modules to respect the material and part priorities which can result in significant code reduction by removing duplicate code, not to mention the readability improvements.
 
 # Features
@@ -362,8 +549,13 @@ The best things come for free. You're free to use your favorite Python IDE and g
 * **New:** Direct mesh generation using the [manifold3d](https://github.com/elalish/manifold) backend, allowing export to formats like STL without requiring OpenSCAD.
     * **Hull and Minkowski** both run directly in Manifold for 2D profiles and 3D solids. Use `Hull()` to enclose the inputs in a convex shape or `Minkowski()` to sum them. All inputs to one operation must have the same dimension.
     * You can extrude a 2D result directly. For example, `Minkowski()(Square([10, 2]), Circle(r=2)).linear_extrude(height=3)` makes a rounded bar. See the [Hull](examples/gists_csg/README.md#hull) and [Minkowski](examples/gists_csg/README.md#minkowski) examples.
+
+      ![Extruded rounded bar made with Minkowski](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/minkowski_bar.png)
+
+      Download the rounded bar as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.3mf).
+
     * **STL import** reads binary and ASCII STL files, including multiple ASCII solids. For example, `Import("bracket.stl").translate([10, 0, 0])` places an existing mesh in a model. Use a closed, consistently wound mesh. Coordinates are used as stored, without unit conversion. Relative paths resolve from the Python process's working directory during direct rendering.
-    * Use the OpenSCAD executable for other import formats, including SVG and DXF, and for `surface()`.
+    * [SVG and DXF profiles](#import-svg-and-dxf-profiles) can be rendered directly with Manifold. Use the OpenSCAD executable for other import formats and for `surface()`.
 
 * **New:** Includes a simple viewer and a `posc_main` helper function to quickly view models from your scripts (see `pythonopenscad/posc_main.py` and `pythonopenscad/examples/primitive_viewer_example.py`).
 
@@ -402,6 +594,14 @@ sphere_high_res = Sphere(r=10, _fn=100)  # This sphere uses 100 fragments
 sphere.write('output.scad', _fn=200)  # Override global _fn when writing
 ```
 
+![Three OpenSCAD spheres showing progressively smoother surfaces](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/sphere_resolution.png)
+
+From left to right, the spheres use 50, 100, and 200 fragments.
+
+- 50 fragments ([STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/sphere-50.stl), [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/sphere-50.3mf))
+- 100 fragments ([STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/sphere-100.stl), [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/sphere-100.3mf))
+- 200 fragments ([STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/sphere-200.stl), [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/sphere-200.3mf))
+
 ## POSC Compatibility with the [OpenPyScad](https://github.com/taxpon/openpyscad) and [SolidPython](https://github.com/SolidCode/SolidPython) APIs
 
 Each POSC object contains member functions for all the OpenScad transformations. (Note: these functions are simply wrapper functions over the transformation class constructors.) This API style is more traditional for solid modeling APIs. However, the POSC implementation gives no preference between either style, and objects created with one API can be mixed and matched with objects created using the other API. All the [OpenPyScad](https://github.com/taxpon/openpyscad) equivalent classes have capitalized names, while the [SolidPython](https://github.com/SolidCode/SolidPython) classes have lowercase names (the classes are different but they can be compared for equality). For example:
@@ -436,54 +636,18 @@ You should have received a copy of the GNU Lesser General Public
 License along with this library; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
-## Why Yet Another OpenScad Script Generator?
+# Project history
 
-I mainly wanted more functionality that was not being offered, and it didn't seem OpenPyScad (my preferred style) was pulling changes very quickly. (As luck would have it, my small pull request was published about the same time I got PythonOpenScad working to a sufficiently stable state.) I really wanted type checking/conversion and more comprehensive PyDoc documentation.
+Read the [original rationale for Python OpenSCAD](https://github.com/owebeeone/pythonopenscad/blob/master/HISTORY.md).
 
-Apart from that, it seems that using Python to produce 3D solid models using OpenScad is a prestigious line of work with a long and glorious tradition.
+# Projects using Python OpenSCAD
 
-Here are some:
+- [AnchorSCAD](https://github.com/owebeeone/anchorscad) uses named anchors to
+  position parts in reusable parametric assemblies. It uses Python OpenSCAD to
+  generate OpenSCAD source or evaluate geometry directly with Manifold.
 
-[https://github.com/SolidCode/SolidPython](https://github.com/SolidCode/SolidPython) active
-
-[https://github.com/taxpon/openpyscad](https://github.com/taxpon/openpyscad) (kind of active)
-
-[https://github.com/SquirrelCZE/pycad/](https://github.com/SquirrelCZE/pycad/) (gone)
-
-[https://github.com/vishnubob/pyscad](https://github.com/vishnubob/pyscad) (2016)
-
-[https://github.com/bjbsquared/SolidPy](https://github.com/bjbsquared/SolidPy) (2012)
-
-[https://github.com/acrobotic/py2scad](https://github.com/acrobotic/py2scad) (2015)
-
-[https://github.com/TheZoq2/py-scad](https://github.com/TheZoq2/py-scad) (2015)
-
-[https://github.com/defnull/pyscad](https://github.com/defnull/pyscad) (2014)
-
-It also seems like lots of dead projects but a popular theme nonetheless.
-
-Given there are 2 active projects the big difference seems to be the API. [SolidPython](https://github.com/SolidCode/SolidPython) seems to mimic OpenScad like syntax (e,g, translate(v)cube()) while [OpenPyScad](https://github.com/taxpon/openpyscad) employs a more common syntax (e.g. cube().translate()).
-
-[SolidPython](https://github.com/SolidCode/SolidPython) appears to be much more active than [OpenPyScad](https://github.com/taxpon/openpyscad) and contains a number of interesting enhancements with the inclusion of "holes". This can be positive or negative, I think negative. Personally I'd prefer another totally separate API layer that has much richer support and distances itself from the OpenScad api entirely.
-
-So why did I write PythonOpenScad? I really don't like the OpenScad syntax and I wanted a bit more error checking and flexibility with the supported data types. [OpenPyScad](https://github.com/taxpon/openpyscad) could be a whole lot better and it seems like it needs a bit of a rewrite.
-
-PythonOpenScad provides a layer to generate OpenScad scripts or directly manipulate 3D meshes using Manifold3D. I will only entertain features that are specific to supporting OpenScad compatibility or Manifold3D integration in PythonOpenScad. PythonOpenScad supports both the [SolidPython](https://github.com/SolidCode/SolidPython) and [OpenPyScad](https://github.com/taxpon/openpyscad) solid modelling API styles.
-
-* Parameters are checked or converted and will raise exceptions if parameters are incompatible.
-
-* OpenScad defaults are applied so getting attribute values will result in actual values.
-
-* Documentation links to OpenScad reference docs can be found from help(object).
-
-* $fn/$fa/$fs is supported everywhere it actually does something even though the docs don't say that they do.
-
-* repr(object) works and produces python code. similarly str(object) produces OpenScad code.
-
-PythonOpenScad code aims to provide a robust interface for solid modeling in Python, whether targeting OpenSCAD or direct mesh generation.
-
-I am building another solid modelling tool, [AnchorScad](https://github.com/owebeeone/anchorscad) which allows building libraries of geometric solid models that will hopefully be a much easier way to build complex models. This is a layer on top of other CSG modules that hopefully will have an independent relationship with OpenScad.
-
+If you maintain a project that uses Python OpenSCAD, open a pull request to add it
+to this list.
 
 # Contributing
 

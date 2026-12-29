@@ -16,6 +16,7 @@ FORMAT = "anchorscad.components/1"
 _DEFAULT_COLOUR = (0xB0 / 255,) * 3 + (1.0,)
 _FLOAT, _UINT32 = 5126, 5125
 _VERTICES, _INDICES = 34962, 34963
+_MANIFOLD_NORMALS = 1 << 1
 # glTF is in metres with +Y up. Models are in millimetres with +Z up.
 _TO_GLTF = [.001, 0, 0, 0, 0, 0, -.001, 0, 0, .001, 0, 0, 0, 0, 0, 1]
 
@@ -68,6 +69,28 @@ def _linear(srgb):
     return np.where(srgb <= .04045, srgb / 12.92, ((srgb + .055) / 1.055) ** 2.4)
 
 
+def _unit_vectors(vectors):
+    valid = np.isfinite(vectors).all(axis=1) & np.any(vectors != 0, axis=1)
+    values = vectors[valid]
+    # Scale first so very large or small finite vectors can still be normalized.
+    values /= np.max(np.abs(values), axis=1, keepdims=True)
+    unit = np.zeros_like(vectors)
+    unit[valid] = values / np.linalg.norm(values, axis=1, keepdims=True)
+    return unit, valid
+
+
+def _mesh_normals(mesh, triangles):
+    # Only recorded normals are world-frame directions. Unflagged runs can
+    # use the first three property channels for unrelated data.
+    recorded = np.asarray(mesh.run_flags) & _MANIFOLD_NORMALS
+    if mesh.vert_properties.shape[1] < 6 or not recorded.any():
+        return None, None
+    has_normals = np.repeat(recorded != 0, np.diff(mesh.run_index).astype(np.intp) // 3)
+    normals, valid = _unit_vectors(mesh.vert_properties[:, 3:6])
+    provided = has_normals[:, None] & valid[triangles]
+    return (normals, provided) if provided.any() else (None, None)
+
+
 class _Writer:
     def __init__(self):
         self.document = {"asset": {"version": "2.0", "generator": "PythonOpenSCAD"}}
@@ -114,21 +137,47 @@ class _Writer:
                 colour = tuple(values[0].tolist())
             else:
                 colour, varying = (1.0,) * 4, values
+        normals, provided = _mesh_normals(mesh, triangles)
+        if normals is not None:
+            if not provided.all():
+                # Supply a winding-derived face direction for each missing
+                # corner. Those corners must not share a vertex across faces.
+                row, column = np.nonzero(~provided)
+                faces, inverse = np.unique(row, return_inverse=True)
+                vertices = points[triangles[faces]]
+                fallback, valid = _unit_vectors(np.cross(vertices[:, 1] - vertices[:, 0],
+                                                          vertices[:, 2] - vertices[:, 0]))
+                fallback[~valid] = (0., 0., 1.)
+                missing = triangles[row, column]
+                triangles = triangles.copy()
+                triangles[row, column] = np.arange(len(points), len(points) + len(row))
+                points = np.concatenate((points, points[missing]))
+                normals = np.concatenate((normals, fallback[inverse]))
+                if varying is not None:
+                    varying = np.concatenate((varying, varying[missing]))
+            used, triangles = np.unique(triangles, return_inverse=True)
+            points, normals = points[used], normals[used]
+            if varying is not None:
+                varying = varying[used]
+
         if varying is None:
             colour = tuple(np.round(_linear(colour[:3]), 6).tolist()) + (round(colour[3], 6),)
-            # Rejoin vertices that Manifold split for their properties.
-            joined = np.arange(len(points))
-            joined[mesh.merge_from_vert] = joined[mesh.merge_to_vert]
-            used, triangles = np.unique(joined[triangles], return_inverse=True)
-            points = points[used]
+            if normals is None:
+                # Rejoin vertices that Manifold split only for unused properties.
+                joined = np.arange(len(points))
+                joined[mesh.merge_from_vert] = joined[mesh.merge_to_vert]
+                used, triangles = np.unique(joined[triangles], return_inverse=True)
+                points = points[used]
         else:
             attributes["COLOR_0"] = self.accessor(
                 np.column_stack((_linear(varying[:, :3]), varying[:, 3])), _FLOAT, _VERTICES)
+        if normals is not None:
+            attributes["NORMAL"] = self.accessor(normals, _FLOAT, _VERTICES)
         points = points.astype(np.float32)
         # Bounds are required, and must be those of the stored values.
         attributes["POSITION"] = self.accessor(points, _FLOAT, _VERTICES,
                                                min=points.min(axis=0).tolist(), max=points.max(axis=0).tolist())
-        # Without normals, viewers must shade each face flat, which suits CAD models.
+        # With no recorded normals, glTF clients calculate flat normals.
         indices = self.accessor(np.asarray(triangles).ravel(), _UINT32, _INDICES)
         return self.add("meshes", {"primitives": [{
             "attributes": attributes, "indices": indices,

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28mm" height="20mm" viewBox="0 0 28 20">
+  <g transform="translate(2 2)">
+    <path fill-rule="evenodd" d="
+      M 4 0 H 20 A 4 4 0 0 1 24 4 V 12 A 4 4 0 0 1 20 16
+      H 4 A 4 4 0 0 1 0 12 V 4 A 4 4 0 0 1 4 0 Z
+      M 8 8 A 4 4 0 1 1 16 8 A 4 4 0 1 1 8 8 Z
+      M 5.5 8 A 1.5 1.5 0 1 1 2.5 8 A 1.5 1.5 0 1 1 5.5 8 Z
+      M 21.5 8 A 1.5 1.5 0 1 1 18.5 8 A 1.5 1.5 0 1 1 21.5 8 Z"/>
+  </g>
+</svg>

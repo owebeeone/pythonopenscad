@@ -123,3 +123,58 @@ def test_viewer_creation():
 
 if __name__ == "__main__":
     pytest.main(["-v", __file__])
+
+
+@pytest.mark.parametrize("mirrored", [False, True])
+def test_viewer_face_normals_match_manifold_flat_kernel(mirrored):
+    import manifold3d as m3d
+
+    outline = [(0, 0), (2, 0), (4, .8), (4, 3), (0, 3)]
+    mesh = m3d.CrossSection([outline]).extrude(2, 2, 20).calculate_normals(min_sharp_angle=5)
+    mesh = mesh.set_properties(7, lambda p, old: [*old[:3], .2, .4, .8, .5])
+    if mirrored:
+        mesh = mesh.mirror((1, 0, 0))
+    model = Model.from_manifold(mesh)
+    face_model = model.with_face_normals()
+
+    supplied_data = model.data.reshape(-1, 10)
+    face_data = face_model.data.reshape(-1, 10)
+    np.testing.assert_array_equal(supplied_data[:, :7], face_data[:, :7])
+    flat_kernel = Model.from_manifold(mesh.calculate_normals(0))
+    np.testing.assert_allclose(face_data, flat_kernel.data.reshape(-1, 10), atol=1e-6)
+    face_normals = face_data[:, 7:].reshape(-1, 3, 3)
+    np.testing.assert_array_equal(face_normals[:, 0], face_normals[:, 1])
+    np.testing.assert_array_equal(face_normals[:, 0], face_normals[:, 2])
+    assert model.has_alpha_lt1 and face_model.has_alpha_lt1
+
+
+def test_missing_supplied_normals_fall_back_without_changing_model_data():
+    vertices = np.array([
+        [0, 0, 0, .2, .4, .8, 1, 0, 0, 0],
+        [1, 0, 0, .2, .4, .8, 1, 0, 0, 0],
+        [0, 1, 0, .2, .4, .8, 1, 0, 0, 0],
+    ], dtype=np.float32)
+    model = Model(vertices.flatten())
+    valid = model.with_face_normals(missing_only=True)
+    np.testing.assert_array_equal(model.data.reshape(3, 10), vertices)
+    np.testing.assert_array_equal(valid.data.reshape(3, 10)[:, :7], vertices[:, :7])
+    np.testing.assert_array_equal(valid.data.reshape(3, 10)[:, 7:], [[0, 0, 1]] * 3)
+
+
+def test_computed_normals_recalculate_across_provided_shallow_crease():
+    import manifold3d as m3d
+
+    outline = [(0, 0), (2, 0), (4, .8), (4, 3), (0, 3)]
+    mesh = m3d.CrossSection([outline]).extrude(2).calculate_normals(min_sharp_angle=5)
+    mesh = mesh.set_properties(7, lambda p, old: [*old[:3], .2, .4, .8, .5])
+    model = Model.from_manifold(mesh)
+    provided = model.data.reshape(-1, 10)
+    computed = model.with_computed_normals().data.reshape(-1, 10)
+    faces = model.with_face_normals().data.reshape(-1, 10)
+    np.testing.assert_array_equal(provided[:, :7], computed[:, :7])
+    np.testing.assert_array_equal(provided[:, :7], faces[:, :7])
+    side = ((provided[:, 0] == 2) & (provided[:, 1] == 0)
+            & (np.abs(provided[:, 9]) < .001))
+    assert len(np.unique(np.round(provided[side, 7:], 5), axis=0)) == 2
+    assert len(np.unique(np.round(computed[side, 7:], 5), axis=0)) == 1
+    assert len(np.unique(np.round(faces[side, 7:], 5), axis=0)) == 2

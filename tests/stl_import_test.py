@@ -51,7 +51,7 @@ def test_disabled_import_does_not_open_file(tmp_path):
     assert render(obj.add_modifier(p.DISABLE)).is_empty()
 
 
-@pytest.mark.parametrize('ext', ['svg', 'dxf', 'off', 'unknown'])
+@pytest.mark.parametrize('ext', ['off', 'unknown'])
 def test_other_formats_still_allow_scad_output(ext):
     obj = p.Import('shape.' + ext)
     assert 'shape.' + ext in str(obj)

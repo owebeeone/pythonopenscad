@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import pythonopenscad as p
 from anchorscad_lib.threemf import read_annotations, read_model
-from pythonopenscad.glb import write_glb
+from pythonopenscad.glb import write_glb, write_glb_regions
 from pythonopenscad.materials import Material, export_regions
 from pythonopenscad.render_cache import share
 from pythonopenscad.threemf import write_3mf
@@ -106,10 +106,12 @@ def test_glb_structure(tmp_path):
     assert materials['board']['pbrMetallicRoughness']['baseColorFactor'][1] == pytest.approx(.214, abs=.001)
     assert materials['metal']['alphaMode'] == 'BLEND' and 'alphaMode' not in materials['body']
 
-    # The mesh is closed, faces outwards, and sits where the model does.
+    # The geometry is closed, faces outwards, and sits where the model does.
+    # A shading crease can use several attribute vertices at one position.
     mesh = document['meshes'][nodes[top[0]['children'][1]]['mesh']]['primitives'][0]
     points, faces = array(mesh['attributes']['POSITION']), array(mesh['indices']).reshape(-1, 3)
-    solid = m3d.Manifold(m3d.Mesh(points.astype(np.float32), faces.astype(np.uint32)))
+    welded, indices = np.unique(points, axis=0, return_inverse=True)
+    solid = m3d.Manifold(m3d.Mesh(welded, indices[faces].astype(np.uint32)))
     assert solid.volume() == pytest.approx(6)
     bounds = document['accessors'][mesh['attributes']['POSITION']]
     assert bounds['min'] == [2, 0, 0] and bounds['max'] == [3, 2, 3]
@@ -127,6 +129,115 @@ def test_glb_keeps_varying_colours(tmp_path):
     points, colours = array(attributes['POSITION']), array(attributes['COLOR_0'])
     np.testing.assert_allclose(colours[points[:, 0] <= 1], [[1, 0, 0, 1]] * (points[:, 0] <= 1).sum(), atol=1e-6)
     np.testing.assert_allclose(colours[points[:, 0] >= 3], [[0, 0, 1, 1]] * (points[:, 0] >= 3).sum(), atol=1e-6)
+
+
+def _glb_mesh(solid, path):
+    write_glb_regions([("profile", True, solid)], path)
+    document, array = read_glb(path)
+    primitive, = document["meshes"][0]["primitives"]
+    attributes = {key: array(index) for key, index in primitive["attributes"].items()}
+    faces = array(primitive["indices"]).reshape(-1, 3)
+    assert np.max(faces) < len(attributes["POSITION"])
+    if "NORMAL" in attributes:
+        accessor = document["accessors"][primitive["attributes"]["NORMAL"]]
+        assert accessor["componentType"] == 5126 and accessor["type"] == "VEC3"
+        assert attributes["NORMAL"].shape == attributes["POSITION"].shape
+        np.testing.assert_allclose(np.linalg.norm(attributes["NORMAL"], axis=1), 1, atol=1e-6)
+    return document, attributes, faces
+
+
+@pytest.mark.parametrize("varying", [False, True])
+def test_glb_preserves_provided_normals_at_a_shallow_profile_join(tmp_path, varying):
+    # Two arcs with a 30-degree tangent change. Join properties remain
+    # distinct even though the contour forms a single closed solid.
+    angle = np.radians(np.linspace(-75., 75., 19))
+    offset, edge_y = np.cos(angle[0]), np.sin(angle[0])
+    one_side = np.column_stack((np.cos(angle) - offset, np.sin(angle)))
+    one_side[[0, -1], 0] = 0
+    outline = np.vstack((one_side[:-1], -one_side[:-1]))
+    solid = m3d.CrossSection([outline]).extrude(2).calculate_normals(16)
+
+    def properties(point, original):
+        x, y, z = point
+        normal = original[:3]
+        if abs(normal[2]) < .5:
+            right_side = x > 0 if x else normal[0] > 0
+            radial_x = x + offset if right_side else x - offset
+            normal = np.array([radial_x, y, 0])
+        colour = [float(z == 0), 0, float(z != 0), .5] if varying else [0, .5, 1, .5]
+        return [*(3 * normal), *colour]
+
+    authored = solid.set_properties(7, properties)
+    source = authored.to_mesh64()
+    assert len(source.merge_from_vert) > 0
+    document, attributes, faces = _glb_mesh(authored, tmp_path / "provided.glb")
+    expected_points = source.vert_properties[source.tri_verts, :3]
+    expected_normals = source.vert_properties[source.tri_verts, 3:6]
+    expected_normals = expected_normals / np.linalg.norm(expected_normals, axis=2, keepdims=True)
+    np.testing.assert_allclose(attributes["POSITION"][faces], expected_points, atol=1e-6)
+    np.testing.assert_allclose(attributes["NORMAL"][faces], expected_normals, atol=1e-6)
+    seam = np.all(np.isclose(attributes["POSITION"], [0, edge_y, 2]), axis=1)
+    side = attributes["NORMAL"][:, 2] == 0
+    split = attributes["NORMAL"][seam & side]
+    assert len(split) == 2
+    assert np.dot(*split) == pytest.approx(np.cos(np.radians(30)), abs=1e-6)
+
+    material, = document["materials"]
+    assert material["alphaMode"] == "BLEND"
+    colour = material["pbrMetallicRoughness"]["baseColorFactor"]
+    if varying:
+        assert colour == [1, 1, 1, 1]
+        np.testing.assert_allclose(attributes["COLOR_0"][faces], source.vert_properties[source.tri_verts, 6:10])
+    else:
+        assert "COLOR_0" not in attributes
+        assert colour == [0, .214041, 1, .5]
+
+
+def test_glb_uses_world_frame_normals_after_mirrored_nonuniform_transform(tmp_path):
+    original = np.array([1., 2., 3.])
+    recorded = m3d.Manifold.cube().calculate_normals().set_properties(3, lambda *_: original)
+    solid = recorded.scale((2, 3, 4)).mirror((1, 0, 0)).translate((5, 6, 7))
+    document, attributes, _ = _glb_mesh(solid, tmp_path / "transformed.glb")
+    expected = original / [-2, 3, 4]
+    expected /= np.linalg.norm(expected)
+    np.testing.assert_allclose(attributes["NORMAL"], np.tile(expected, (len(attributes["NORMAL"]), 1)))
+    root = document["nodes"][document["scenes"][0]["nodes"][0]]
+    matrix = np.array(root["matrix"]).reshape(4, 4).T[:3, :3]
+    displayed = attributes["NORMAL"][0] @ np.linalg.inv(matrix)
+    np.testing.assert_allclose(displayed / np.linalg.norm(displayed), expected[[0, 2, 1]] * [1, 1, -1])
+    np.testing.assert_allclose(attributes["POSITION"].min(axis=0), [3, 6, 7])
+
+
+@pytest.mark.parametrize("bad", [0., np.nan, np.inf])
+def test_glb_resolves_missing_normals_per_corner_in_a_mixed_mesh(tmp_path, bad):
+    def normals(point, _):
+        return [.2, .3, 1.] if point[2] else [bad, 0, 0]
+
+    supplied = m3d.Manifold.cube().calculate_normals().set_properties(3, normals)
+    other = m3d.Manifold.cube().set_properties(3, lambda *_: [1, 1, 1]).translate((3, 0, 0))
+    solid = supplied + other
+    assert {int(flag) & 2 for flag in solid.to_mesh64().run_flags} == {0, 2}
+    _, attributes, faces = _glb_mesh(solid, tmp_path / "mixed.glb")
+    points = attributes["POSITION"][faces]
+    actual = attributes["NORMAL"][faces]
+    provided = (points[:, :, 0] < 2) & (points[:, :, 2] == 1)
+    desired = np.array([.2, .3, 1.])
+    desired /= np.linalg.norm(desired)
+    np.testing.assert_allclose(actual[provided], np.tile(desired, (provided.sum(), 1)), atol=1e-6)
+    face_normals = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+    face_normals /= np.linalg.norm(face_normals, axis=1, keepdims=True)
+    np.testing.assert_allclose(actual[~provided], np.repeat(face_normals[:, None, :], 3, axis=1)[~provided])
+
+
+def test_glb_omits_unrecorded_or_all_invalid_normals(tmp_path):
+    raw = m3d.Manifold.cube()
+    unrelated = raw.set_properties(3, lambda *_: [1, 2, 3])
+    invalid = raw.calculate_normals().set_properties(3, lambda *_: [0, 0, 0])
+    for solid in (raw, unrelated, invalid):
+        _, attributes, faces = _glb_mesh(solid, tmp_path / "no-normals.glb")
+        assert set(attributes) == {"POSITION"}
+        assert len(attributes["POSITION"]) == 8
+        assert len(faces) == 12
 
 
 def test_nothing_to_view(tmp_path):

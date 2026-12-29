@@ -12,8 +12,72 @@ profiles or all 3D solids in a single operation.
 
 The 2D sum returns a cross-section that can be used in further 2D operations
 or extruded. Holes can shrink or close, and separate islands can merge.
-Complex concave sums can be slow. The direct renderer accepts ASCII and binary STL files. Use the
-OpenSCAD executable for other import formats and `surface()`.
+Complex concave sums can be slow.
+
+## Geometry import
+
+The direct renderer imports ASCII and binary STL meshes, filled SVG paths,
+and planar DXF outlines.
+Use the OpenSCAD executable for other import formats and `surface()`.
+
+```python
+from pythonopenscad import Import, Linear_Extrude
+
+svg_part = Linear_Extrude(height=2)(Import("profile.svg"))
+dxf_part = Linear_Extrude(height=2)(Import("profile.dxf", layer="CUT"))
+```
+
+Relative paths resolve from the Python process's working directory during
+direct rendering. Generated SCAD uses OpenSCAD's ordinary `import()`.
+
+The direct SVG importer supports one root viewport, groups, and paths with
+lines, quadratic and cubic Béziers, elliptical arcs, and affine transforms.
+It applies each path's `nonzero` or `evenodd` fill rule to its compound subpaths
+and unions the visible fills. Open subpaths close for filling. SVG strokes
+contribute no geometry. Convert basic shapes, text, and references to paths
+before importing. Stylesheets, clipping, masks, filters, markers, paint
+servers, nested viewports, and viewport clipping are outside this subset.
+
+Output coordinates are in millimetres, with Y increasing upward. The viewport
+supports absolute units and CSS pixels at 96 per inch. A viewBox supports
+`none` or aligned `meet`. Y is measured from the viewport bottom when its
+height is available and from the SVG origin otherwise. Native OpenSCAD can
+apply different unit and positioning conventions to some SVGs. Curves in the
+direct renderer use a 0.01 mm flattening tolerance.
+
+The direct DXF importer accepts planar model-space geometry at Z=0. Closed
+outlines may contain lines, lightweight or unfitted legacy 2D polylines with
+bulges, circular or elliptical arcs, and SPLINE curves. Spline support
+includes degree 1–25, positive rational weights, periodic control-point
+curves, and cubic reconstruction from fit points. Planar INSERT expands
+nested blocks and arrays. HATCH imports embedded boundaries and holes,
+including curved edges. Hatch pattern strokes contribute no geometry.
+Associative embedded boundaries and their selected standalone outlines
+are included once.
+
+Holes and overlaps follow even-odd filling. Use `layer` for an exact layer
+name. An omitted layer selects all model-space layers, and a missing layer
+yields an empty profile. The importer uses raw DXF drawing units, a
+0.000001-unit endpoint join tolerance, and a 0.01-unit curve tolerance. Open
+or ambiguous profiles, width or thickness, nonplanar geometry, clipped or
+external blocks, and annotations are unsupported. Generated SCAD still uses
+native OpenSCAD `import()`, whose DXF reader may reject SPLINE and HATCH.
+
+### Normals for extruded outlines
+
+Direct `Linear_Extrude` uses the sampled curve tangents of a single imported
+SVG or DXF profile when the final boundary edges can be matched unambiguously.
+Side normals include twist and independent X/Y taper. Matching directions
+share a shading vertex, while different directions at a join keep separate
+normals at the same position, including shallow creases. Caps stay flat.
+Twist subdivisions along a sampled chord interpolate its endpoint directions.
+The direct viewer and GLB exporter receive the resulting Manifold normals.
+
+Manifold still builds the triangles. Plain polygons, 2D Boolean results,
+boundaries changed by intersections or normalization, degenerate tangents,
+and collapsed tops use the regular geometry-derived normals when the curve
+directions cannot be verified. Generated SCAD still uses the existing
+`import()` and `linear_extrude()` calls.
 
 ## Windowless PNG experiments
 
