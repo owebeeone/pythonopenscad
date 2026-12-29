@@ -42,6 +42,10 @@ from dataclasses import dataclass, field
 from collections import defaultdict
 from typing import List, Tuple
 from pythonopenscad._analytic_extrude import linear_sweep, path_profile, rotate_sweep, scad_mesh
+from pythonopenscad._extrusion_profile import (
+    _DefaultExtent, extrusion_extent, open_profile, positive_subdivisions, resolve_extent,
+)
+from pythonopenscad._profiled_extrude import profiled_sweep
 from pythonopenscad.m3dapi import M3dRenderer, RenderContext, RenderContextCrossSection
 from pythonopenscad.render_cache import immutable
 from pythonopenscad.modifier import (
@@ -233,6 +237,12 @@ FS_ARG = Arg('_fs', float, None, 'minimum length of each segment', osc_name='$fs
 FN_ARG = Arg('_fn', int, None, 'fixed number of segments. Overrides $fa and $fs', osc_name='$fn')
 PATH_ARG = Arg('path', path_profile, None, 'An analytic Path or OffsetBoundary in place of children.',
                kw_only=True)
+
+PROFILE_ARG = Arg('profile', open_profile, None, 'Open analytic offset profile.', kw_only=True)
+PROFILE_FN_ARG = Arg('profile_fn', positive_subdivisions, None,
+                     'Subdivisions per curved profile span.', kw_only=True)
+PATH_FN_ARG = Arg('path_fn', positive_subdivisions, None,
+                  'Subdivisions per curved outline piece when using a profile.', kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -1532,6 +1542,18 @@ class Hull(PoscParentBase):
 class _PathExtrusion(PoscParentBase):
     """Common handling for the mutually exclusive path and child inputs."""
 
+    def check_valid(self):
+        super().check_valid()
+        self._validate_profile_options()
+        value = getattr(self, self._extent_name)
+        setattr(self, self._extent_name, resolve_extent(value, self.profile, self._extent_name == 'angle'))
+
+    def _validate_profile_options(self):
+        if self.profile is not None and self.path is None:
+            raise ValueError("profile= requires an analytic path= outline")
+        if self.profile is None and (self.profile_fn is not None or self.path_fn is not None):
+            raise ValueError("profile_fn and path_fn require an analytic profile=")
+
     def extend(self, children):
         if self.path is not None:
             for _ in children:
@@ -1554,6 +1576,7 @@ class _PathExtrusion(PoscParentBase):
         return args
 
     def code_dump_scad(self, code_dumper):
+        self._validate_profile_options()
         if self.path is None:
             return super().code_dump_scad(code_dumper)
         self._validate_path_input()
@@ -1577,10 +1600,12 @@ class _PathExtrusion(PoscParentBase):
 class Linear_Extrude(_PathExtrusion):
     """Creates an 3D object with a linear extrusion of a 2D shape."""
 
+    _extent_name = 'height'
+
     OSC_API_SPEC = OpenScadApiSpecifier(
         'linear_extrude',
         (
-            Arg('height', float, 100, 'The height of the resulting extrusion.'),
+            Arg('height', extrusion_extent, _DefaultExtent(100), 'The height of the resulting extrusion.'),
             Arg(
                 'center',
                 bool_strict,
@@ -1611,15 +1636,24 @@ class Linear_Extrude(_PathExtrusion):
             ),
             FN_ARG,
             PATH_ARG,
+            PROFILE_ARG,
+            PROFILE_FN_ARG,
+            PATH_FN_ARG,
         ),
         OPEN_SCAD_URL_TAIL_2D,
     )
     
     def _build_path(self, overrides):
         fn = self._path_tessellation(overrides)['fn']
+        if self.profile is not None:
+            height = resolve_extent(self.height, self.profile, rotational=False)
+            return profiled_sweep(self.path, self.profile, height, center=self.center,
+                                  twist=self.twist, slices=self.slices, scale=self.scale_, fn=fn,
+                                  profile_fn=self.profile_fn, path_fn=self.path_fn)
         return linear_sweep(self.path, self.height, self.center, self.twist, self.slices, self.scale_, fn)
 
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
+        self._validate_profile_options()
         if self.path is not None:
             return self._render_path(renderer)
         return renderer.linear_extrude(self, self.height, self.center, self.convexity, 
@@ -1631,10 +1665,12 @@ class Linear_Extrude(_PathExtrusion):
 class Rotate_Extrude(_PathExtrusion):
     """Creates an 3D object with a rotating extrusion of a 2D shape."""
 
+    _extent_name = 'angle'
+
     OSC_API_SPEC = OpenScadApiSpecifier(
         'rotate_extrude',
         (
-            Arg('angle', float, 360, 'The total angle to extrude.'),
+            Arg('angle', extrusion_extent, _DefaultExtent(360), 'The total angle to extrude.'),
             Arg(
                 'convexity', int, None, 'A convexity value used for preview mode to aid rendering.'
             ),
@@ -1642,15 +1678,24 @@ class Rotate_Extrude(_PathExtrusion):
             FS_ARG,
             FN_ARG,
             PATH_ARG,
+            PROFILE_ARG,
+            PROFILE_FN_ARG,
+            PATH_FN_ARG,
         ),
         OPEN_SCAD_URL_TAIL_2D,
         'Rotate_Extrude',
     )
     
     def _build_path(self, overrides):
-        return rotate_sweep(self.path, self.angle, **self._path_tessellation(overrides))
+        tessellation = self._path_tessellation(overrides)
+        if self.profile is not None:
+            angle = resolve_extent(self.angle, self.profile, rotational=True)
+            return profiled_sweep(self.path, self.profile, angle, rotational=True,
+                                  profile_fn=self.profile_fn, path_fn=self.path_fn, **tessellation)
+        return rotate_sweep(self.path, self.angle, **tessellation)
 
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
+        self._validate_profile_options()
         if self.path is not None:
             return self._render_path(renderer)
         return renderer.rotate_extrude(self, 

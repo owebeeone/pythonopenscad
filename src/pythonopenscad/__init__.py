@@ -1,3 +1,4 @@
+from ._extrusion_profile import ExtrusionProfile
 from .base import (
     Arg,
     Circle,
@@ -168,6 +169,7 @@ __all__ = [
     "InvalidValueForStr",
     "LazyUnion",
     "Linear_Extrude",
+    "ExtrusionProfile",
     "Minkowski",
     "Mirror",
     "Module",

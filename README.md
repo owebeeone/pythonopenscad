@@ -357,6 +357,64 @@ uv pip install -e '.[test]' -e /path/to/pythonopenscad-path -e /path/to/pythonop
 pytest tests/analytic_extrude_test.py
 ```
 
+### Vary the outline along an extrusion
+
+Add `profile=ExtrusionProfile(...)` alongside `path=` to vary an outline's
+offset through a sweep. An extrusion profile is an open chain of
+`pythonopenscad_path.SourceSegment` objects. Use X for signed outward offset
+and Y for physical height in a linear extrusion or degrees in a rotational
+extrusion. The chain starts at Y=0, and its last Y supplies the signed height
+or angle. An explicit `height=` or `angle=` must agree with that endpoint.
+
+```python
+from pythonopenscad import ExtrusionProfile, Linear_Extrude
+from pythonopenscad_path import Line, QuadraticBezier, SourceSegment
+
+shoulder = ExtrusionProfile((
+    SourceSegment.from_curve("entry", QuadraticBezier(-1 + 0j, 0.3 + 2j, 0 + 3j)),
+    SourceSegment.from_curve("wall", Line(0 + 3j, 0 + 8j)),
+))
+part = Linear_Extrude(path=profile, profile=shoulder, profile_fn=12)
+```
+
+Here `profile` is the closed outline from the previous example. The offset
+chain can include ledges at constant height or angle and changes in direction
+for an undercut. `reverse=True` reverses traversal of the chain while keeping
+its source IDs and parameters. `ExtrusionProfile.frame(SourceAddress(...))`
+returns the offset and physical position, plus their analytic derivatives in
+the original parameter. Use the address's side selector at a span junction.
+
+- Set `profile_fn` for subdivisions per curved profile span. It takes
+  precedence over a positive `_fn` or global `$fn`, which take precedence over
+  the default of 16. Set `segment_fn={"entry": 24}` on the profile to override
+  a named segment. Straight profile spans retain endpoints by default and
+  accept named subdivision overrides. Angular and twist refinement add
+  samples on the original curves and preserve the existing sample positions.
+- Set `path_fn` for subdivisions per curved outline piece, or leave it unset
+  to use the outline's Path tolerance. Twist, independent X/Y taper, and
+  centering follow physical position. Profiled rotation requires all outlines
+  to remain strictly on one side of the axis. Full turns require matching
+  start and end offsets and weld their seam.
+- The outline must remain a single simple contour. A resolved
+  `OffsetBoundary` contributes its stored distance to every profile offset.
+  The profile's `join` option selects `"round"` (default), `"miter"`, or
+  `"square"` for the resulting sections. Tangent convex circular corners can
+  collapse to a point. Offsets that invert those arcs are rejected.
+- The direct renderer uses the analytic outline tangent and profile
+  derivative for corners with source correspondence. Corners whose
+  correspondence cannot be established use face normals. Square joins and
+  miter cases that require polygonal offsetting also use face normals.
+  The SCAD writer uses the same indexed surface.
+- This interface covers offset-driven profiles. AnchorSCAD's factory-driven
+  sweeps use independent outlines, feature mappings, and derivatives per
+  layer. Their factory interface and anchor evaluation remain in AnchorSCAD.
+
+Run the profiled and constant extrusion tests with the same local dependencies.
+
+```sh
+pytest tests/profiled_extrude_test.py tests/analytic_extrude_test.py
+```
+
 ## Import SVG and DXF profiles
 
 `Import` reads filled SVG paths and closed planar DXF outlines as 2D geometry.

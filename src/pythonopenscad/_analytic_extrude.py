@@ -130,11 +130,14 @@ def _closed_sweep(rings, placements, wall_normals, *, loop=False, reverse=False,
             faces.append(triangles)
             normals.append(np.broadcast_to(normal, (*triangles.shape, 3)))
 
-    faces = np.concatenate(faces)
+    return _mesh_with_normals(np.concatenate(vertices), np.concatenate(faces), np.concatenate(normals))
+
+
+def _mesh_with_normals(vertices, faces, normals):
     used, inverse = np.unique(faces, return_inverse=True)
-    mesh = m3d.Mesh64(np.concatenate(vertices)[used], inverse.reshape(-1, 3).astype(np.uint64))
+    mesh = m3d.Mesh64(vertices[used], inverse.reshape(-1, 3).astype(np.uint64))
     try:
-        result = _split_properties(mesh, np.concatenate(normals))
+        result = _split_properties(mesh, normals)
     except m3d.ManifoldError as error:
         raise ValueError("Manifold rejected the analytic extrusion mesh") from error
     if result.status() != m3d.Error.NoError or result.is_empty() or not result.volume() > 0:
