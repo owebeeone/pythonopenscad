@@ -357,7 +357,109 @@ uv pip install -e '.[test]' -e /path/to/pythonopenscad-path -e /path/to/pythonop
 pytest tests/analytic_extrude_test.py
 ```
 
-### Vary the outline along an extrusion
+### Vary an outline with a PathFactory
+
+Pass a `pythonopenscad_path.PathFactory` as `path=` to either extrusion.
+The factory supplies its sampling schedule, its local outline at any normalized
+parameter, and the physical height or rotation angle in degrees. The sweep
+starts at zero. The final layer supplies the signed `height` or `angle`.
+An explicitly supplied extent must agree with that final layer.
+
+```python
+from pythonopenscad import Linear_Extrude
+from pythonopenscad_path import (
+    Contour, Line, Path, PathFactory, PathFactoryLayer, SourceAddress, SourceSegment,
+)
+
+class WideningSection(PathFactory):
+    def samples(self):
+        return (0., 0.25, 0.5, 1.)
+
+    def layer(self, r):
+        right = 5 + r
+        points = (2 + 0j, right + 0j, right + 3j, 2 + 3j)
+        names = ("front", "right", "back", "left")
+        edges = tuple(SourceSegment.from_curve(name, Line(a, b))
+                      for name, a, b in zip(names, points, points[1:] + points[:1]))
+        return PathFactoryLayer(8 * r, Path((Contour(edges),)))
+
+    def derivative(self, r, address):
+        dx = {"front": address.t, "right": 1., "back": 1. - address.t, "left": 0.}
+        return dx[address.segment_id], 0., 8.
+
+    def boundaries(self, r):
+        return {"front-right": SourceAddress("front", 1., "left")}
+
+part = Linear_Extrude(path=WideningSection())
+```
+
+- Layers accept `Path` and `OffsetBoundary` outlines. For holes, islands, or
+  disjoint components, give each retained ring a stable name in the layer's
+  `contours` mapping. Nesting and winding must agree across sampled layers.
+- Adjacent sections share samples on overlapping source or join intervals.
+  Named features take precedence and may select interior curve parameters.
+  Other regions use the Lofter's geometry matching. Direct wall normals use
+  exact derivatives at fixed addresses where available and face normals for
+  corners without justified correspondence or derivatives.
+- A factory controls the sweep schedule. In a linear sweep, explicit
+  `slices` can add uniformly spaced normalized layers, and center, twist,
+  and taper use physical height. Each angular or twist step must be smaller
+  than 180°. Factory rotation requires all profiles strictly to one side
+  of the axis. For a full turn, the first and last sampled outlines and
+  named features must coincide at the seam after shared resampling.
+- Use enough samples to keep the loft embedded between layers. A factory
+  supplies the entire path and sweep, so `profile=` and child geometry are
+  alternate inputs. The local Lofter checkout needs its `loft_solid` API.
+
+#### End a factory sweep at a point
+
+Return `PathFactoryApex(position, point)` at `r=0` or `r=1` to collapse the
+section to a single geometric vertex. The mesher joins that vertex to the
+adjacent ring with triangles. A sweep can have two apexes with at least one
+regular section between them. Each regular section in an apex sweep must
+have one contour. Partial rotational sweeps support apexes on the same
+strictly off-axis side as their regular sections. A full turn requires a
+regular seam.
+
+```python
+import math
+
+from pythonopenscad import Linear_Extrude
+from pythonopenscad_path import (
+    Contour, EllipticalArc, Path, PathFactory, PathFactoryApex, PathFactoryLayer,
+    SourceSegment,
+)
+
+class ConeFactory(PathFactory):
+    def samples(self):
+        return (0., 1.)
+
+    def layer(self, r):
+        if r == 1.:
+            return PathFactoryApex(6., 0j)
+        radius = 4. * (1. - r)
+        circle = EllipticalArc(0j, radius, radius * 1j, 0., math.tau)
+        outline = Path((Contour((SourceSegment.from_curve("wall", circle),)),))
+        return PathFactoryLayer(6. * r, outline)
+
+    def derivative(self, r, address):
+        theta = math.tau * address.t
+        return -4. * math.cos(theta), -4. * math.sin(theta), 6.
+
+    def apex_tangent(self, r, address):
+        theta = math.tau * address.t
+        return complex(-math.sin(theta), math.cos(theta))
+
+cone = Linear_Extrude(path=ConeFactory())
+```
+
+Each triangle gets its own analytic apex normal from the limiting tangent
+and derivative at its adjacent ring edge's midpoint parameter. Missing or
+degenerate limits use the face normal. Direct rendering and GLB retain
+separate corner normals at the shared point. SCAD export uses the same
+geometric vertex and the same triangle fan.
+
+### Vary an outline's offset along an extrusion
 
 Add `profile=ExtrusionProfile(...)` alongside `path=` to vary an outline's
 offset through a sweep. An extrusion profile is an open chain of

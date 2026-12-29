@@ -13,13 +13,23 @@ from .modifier import get_fragments_from_fn_fa_fs
 _AXIS_CONTACT_ERROR = "Rotational path= profiles must meet the axis along edges"
 
 
+def is_path_factory(value):
+    if value is None:
+        return False
+    try:
+        from pythonopenscad_path import PathFactory
+    except ImportError:
+        return False
+    return isinstance(value, PathFactory)
+
+
 def path_profile(value):
     try:
         from pythonopenscad_path import OffsetBoundary, Path
     except ImportError as error:
         raise ImportError("path= requires a pythonopenscad-path checkout with the analytic Path API") from error
-    if not isinstance(value, (Path, OffsetBoundary)):
-        raise TypeError("path= requires a pythonopenscad_path.Path or OffsetBoundary")
+    if not isinstance(value, (Path, OffsetBoundary)) and not is_path_factory(value):
+        raise TypeError("path= requires a pythonopenscad_path.Path or OffsetBoundary, or a PathFactory")
     return value
 
 

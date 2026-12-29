@@ -285,10 +285,10 @@ def _placements(positions, extent, center, twist, scale, rotational):
     return placements, rotation
 
 
-def _wall_normal(frame, point, placement, rotation, velocity, extent, twist, scale, rotational, sign):
-    tangent = placement[:, :2] @ _xy(frame.tangent)
-    dd, dp = velocity
-    swept = placement[:, :2] @ _xy(frame.normal) * dd
+def _sweep_normal(local_tangent, point, placement, rotation, local_velocity, dp,
+                  extent, twist, scale, rotational, sign):
+    tangent = placement[:, :2] @ _xy(local_tangent)
+    swept = placement[:, :2] @ local_velocity
     if rotational:
         swept[:2] += dp * (math.pi / 180) * point[0] * _xy(1j * rotation)
     else:
@@ -300,6 +300,12 @@ def _wall_normal(frame, point, placement, rotation, velocity, extent, twist, sca
         )
         swept[2] = dp
     return sign * np.cross(tangent, swept)
+
+
+def _wall_normal(frame, point, placement, rotation, velocity, extent, twist, scale, rotational, sign):
+    dd, dp = velocity
+    return _sweep_normal(frame.tangent, point, placement, rotation, _xy(frame.normal) * dd, dp,
+                         extent, twist, scale, rotational, sign)
 
 
 def _twisted_strip(placed, pair, boundaries, reverse, source):

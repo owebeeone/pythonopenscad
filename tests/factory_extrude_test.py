@@ -1,0 +1,307 @@
+"""PathFactory schedules, correspondence, and analytic sweep normals."""
+
+import ast
+import math
+import shutil
+import subprocess
+
+import numpy as np
+import pytest
+
+import pythonopenscad as p
+from pythonopenscad.m3dapi import M3dRenderer
+
+from analytic_extrude_test import _normals_at, _render, _ring, _triangle_set
+
+path_api = pytest.importorskip("pythonopenscad_path")
+lofter = pytest.importorskip("pythonopenscad_lofter")
+if not hasattr(path_api, "PathFactory") or not hasattr(lofter, "loft_solid"):
+    pytest.skip("Requires local PathFactory and loft_solid APIs", allow_module_level=True)
+
+from pythonopenscad_path import (
+    Contour, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer, SourceAddress,
+    SourceSegment,
+)
+
+
+class VariableSection(PathFactory):
+    def __init__(self, extent=8, schedule=(0., .25, .5, .75, 1.)):
+        self.extent = extent
+        self.schedule = schedule
+
+    def samples(self):
+        return iter(self.schedule)
+
+    def position(self, r):
+        return self.extent * r
+
+    def radius(self, r):
+        return 2 + .3 * math.sin(math.tau * r)
+
+    def segment_id(self, name, r):
+        return name
+
+    def layer(self, r):
+        radius = self.radius(r)
+        curve = EllipticalArc(6 + 0j, radius, radius * 1j, 0., math.pi)
+        segments = tuple(SourceSegment.from_curve(self.segment_id(name, r), shape)
+                         for name, shape in (("arc", curve), ("base", Line(curve.end, curve.start))))
+        tol = .05 if r < .5 else .001
+        return PathFactoryLayer(self.position(r), Path((Contour(segments),), tolerance=tol))
+
+    def derivative(self, r, address):
+        radius_prime = .3 * math.tau * math.cos(math.tau * r)
+        if address.segment_id == self.segment_id("arc", r):
+            theta = math.pi * address.t
+            return radius_prime * math.cos(theta), radius_prime * math.sin(theta), self.extent
+        return radius_prime * (2 * address.t - 1), 0., self.extent
+
+    def boundaries(self, r):
+        return {"crease": SourceAddress(self.segment_id("arc", r), 0., "right")}
+
+
+@pytest.mark.parametrize("extent", [8, -8])
+def test_linear_factory_variable_density_preserves_crease_and_exact_normals(extent):
+    factory = VariableSection(extent)
+    coarse = factory.layer(0.).outline.offset(0).sample()[0][0]
+    fine = factory.layer(.5).outline.offset(0).sample()[0][0]
+    assert len(coarse) < len(fine)
+    model = p.Linear_Extrude(path=factory, center=True)
+    solid, corners = _render(model)
+    assert model.height == extent
+    assert solid.bounding_box()[2::3] == (-4, 4)
+    target = (8., 0., 0.)
+    normal = np.array([1., 0., .3 * math.tau / extent])
+    normal /= np.linalg.norm(normal)
+    normals = _normals_at(corners, target)
+    assert any(np.allclose(n, normal, atol=1e-8) for n in normals)
+    assert any(np.allclose(n, [0., -1., 0.], atol=1e-8) for n in normals)
+
+    script = ast.parse(model.dumps()).body[0].value
+    values = {arg.arg: ast.literal_eval(arg.value) for arg in script.keywords}
+    assert _triangle_set(np.asarray(values["points"])[values["faces"]], 11) == (
+        _triangle_set(corners[..., :3], 11)
+    )
+
+
+@pytest.mark.parametrize("extent", [120, 360, -360])
+def test_rotational_factory_seam_and_exact_varying_normals(extent):
+    factory = VariableSection(extent)
+    model = p.Rotate_Extrude(path=factory)
+    solid, corners = _render(model)
+    assert model.angle == extent
+    radius = factory.radius(.5)
+    angle = math.radians(extent * .5)
+    radial = np.array([math.cos(angle), math.sin(angle), 0.])
+    orbital = np.array([-radial[1], radial[0], 0.])
+    point = (6 + radius) * radial
+    derivative = -.3 * math.tau
+    axial_rate = math.radians(extent) * (6 + radius)
+    wall = radial - (derivative / axial_rate) * orbital
+    wall /= np.linalg.norm(wall)
+    normals = _normals_at(corners, point)
+    assert any(np.allclose(n, wall, atol=1e-8) for n in normals)
+    assert any(np.allclose(n, [0., 0., -1.], atol=1e-8) for n in normals)
+    if abs(extent) == 360:
+        assert solid.genus() == 1
+
+
+def test_named_crease_pins_when_curve_ids_change_and_unknown_derivative_falls_back():
+    class Renamed(VariableSection):
+        def segment_id(self, name, r):
+            return f"{name}-{r}"
+
+        def derivative(self, r, address):
+            return None
+
+    factory = Renamed(schedule=(0., .5, 1.))
+    _, corners = _render(p.Linear_Extrude(path=factory))
+    for a, b in zip(factory.schedule, factory.schedule[1:]):
+        endpoints = np.array([[6 + factory.radius(r), 0., factory.position(r)] for r in (a, b)])
+        matches = np.all(np.isclose(corners[:, :, None, :3], endpoints[None, None]), axis=-1)
+        assert matches.any(axis=1).all(axis=1).any()
+    vertices = corners[..., :3]
+    faces = np.cross(vertices[:, 1] - vertices[:, 0], vertices[:, 2] - vertices[:, 0])
+    faces /= np.linalg.norm(faces, axis=1)[:, None]
+    np.testing.assert_allclose(corners[..., 3:6], np.repeat(faces[:, None], 3, axis=1), atol=1e-8)
+
+
+class Nested(VariableSection):
+    def __init__(self, move_hole=False):
+        super().__init__()
+        self.move_hole = move_hole
+
+    def layer(self, r):
+        x = 7. if self.move_hole and r >= .5 else 2.
+        outer = _ring("outer", (0j, 6 + 0j, 6 + 6j, 6j))
+        hole = _ring("hole", (x + 2j, x + 1 + 2j, x + 1 + 3j, x + 3j))
+        rings = (outer, hole) if r < .5 else (hole, outer)
+        return PathFactoryLayer(self.position(r), Path(rings),
+                                {"shell": SourceAddress("outer-0", .5),
+                                 "opening": SourceAddress("hole-0", .5)})
+
+    def boundaries(self, r):
+        return {}
+
+    def derivative(self, r, address):
+        return 0., 0., self.extent
+
+
+def test_named_contours_allow_reordering_and_require_fixed_nesting():
+    solid, corners = _render(p.Linear_Extrude(path=Nested()))
+    assert solid.genus() == 1
+    assert solid.volume() == pytest.approx(8 * 35)
+    np.testing.assert_allclose(_normals_at(corners, [2., 2., 0.]), [[0., 0., -1.], [0., 1., 0.], [1., 0., 0.]])
+    with pytest.raises(ValueError, match="changes parent"):
+        p.Linear_Extrude(path=Nested(move_hole=True)).dumps()
+
+
+@pytest.mark.parametrize("schedule", [(0, .5), (.25, 1), (0, .5, .5, 1)])
+def test_invalid_factory_schedule(schedule):
+    with pytest.raises(ValueError, match="samples must strictly increase"):
+        p.Linear_Extrude(path=VariableSection(schedule=schedule)).dumps()
+
+
+def test_invalid_factory_features_and_endpoints():
+    class InvalidFeature(VariableSection):
+        def boundaries(self, r):
+            return {"absent": SourceAddress("unknown", .5)}
+
+    with pytest.raises(ValueError, match="Unknown PathFactory address"):
+        p.Linear_Extrude(path=InvalidFeature()).dumps()
+    with pytest.raises(ValueError, match="conflicts with explicit"):
+        p.Linear_Extrude(path=VariableSection(), height=7)
+    profile = p.ExtrusionProfile((SourceSegment.from_curve("wall", Line(0j, 8j)),))
+    with pytest.raises(ValueError, match="cannot be combined"):
+        p.Linear_Extrude(path=VariableSection(), profile=profile)
+
+    class OpenSeam(VariableSection):
+        def radius(self, r):
+            return 2 + r
+
+    with pytest.raises(ValueError, match="outlines at the seam"):
+        p.Rotate_Extrude(path=OpenSeam(360)).dumps()
+
+    class NamedSeam(VariableSection):
+        def boundaries(self, r):
+            return {"crease": SourceAddress("arc", .25 if r == 1 else 0.)}
+
+    with pytest.raises(ValueError, match="features at the seam"):
+        p.Rotate_Extrude(path=NamedSeam(360)).dumps()
+
+
+def test_rotational_factory_rejects_large_steps_and_axis_contact():
+    with pytest.raises(ValueError, match="steps must be smaller"):
+        p.Rotate_Extrude(path=VariableSection(360, (0., .5, .75, 1.))).dumps()
+
+    class CrossAxis(VariableSection):
+        def radius(self, r):
+            return 6. + r
+
+    with pytest.raises(ValueError, match="strictly on one side"):
+        p.Rotate_Extrude(path=CrossAxis(120)).dumps()
+
+
+def test_full_turn_keeps_both_one_sided_seam_derivatives():
+    class SeamCrease(VariableSection):
+        def radius(self, r):
+            return 2 + .5 * r * (1 - r)
+
+        def derivative(self, r, address):
+            rate = .5 * (1 - 2 * r)
+            if address.segment_id == "arc":
+                t = math.pi * address.t
+                return rate * math.cos(t), rate * math.sin(t), self.extent
+            return rate * (2 * address.t - 1), 0., self.extent
+
+    _, corners = _render(p.Rotate_Extrude(path=SeamCrease(360)))
+    normals = _normals_at(corners, [8., 0., 0.])
+    for sign in (-1, 1):
+        expected = np.array([1., sign * .5 / (8 * math.tau), 0.])
+        expected /= np.linalg.norm(expected)
+        assert any(np.allclose(normal, expected, atol=1e-8) for normal in normals)
+
+
+def test_linear_factory_twist_and_taper_use_physical_height_with_explicit_slices():
+    class QuadraticHeight(VariableSection):
+        def position(self, r):
+            return self.extent * r**2
+
+        def derivative(self, r, address):
+            x, y, _ = super().derivative(r, address)
+            return x, y, 2 * self.extent * r
+
+    factory = QuadraticHeight(schedule=(0., .3, .5, 1.))
+    model = p.Linear_Extrude(path=factory, slices=10, twist=35,
+                             scale=(1.25, .75), center=True)
+    _, corners = _render(model)
+
+    def surface(r, t):
+        fraction = r**2
+        xy = (6 + factory.radius(r) * np.exp(1j * math.pi * t))
+        xy *= np.exp(-1j * np.radians(35) * fraction)
+        return np.array([xy.real * (1 + .25 * fraction),
+                         xy.imag * (1 - .25 * fraction), 8 * fraction - 4])
+
+    step = 1e-5
+    dt = surface(.5, step) - surface(.5, -step)
+    dr = surface(.5 + step, 0.) - surface(.5 - step, 0.)
+    normal = np.cross(dt, dr)
+    normal /= np.linalg.norm(normal)
+    assert any(np.allclose(n, normal, atol=1e-8) for n in _normals_at(corners, surface(.5, 0.)))
+
+
+def test_offset_boundary_layers_retain_join_address_and_use_its_derivative():
+    from pythonopenscad_path import JoinAddress
+
+    class VariableOffset(VariableSection):
+        def layer(self, r):
+            outline = Path((_ring("box", (2 + 0j, 5 + 0j, 5 + 3j, 2 + 3j)),), tolerance=.01)
+            return PathFactoryLayer(self.position(r), outline.offset(.4 + .4 * r))
+
+        def boundaries(self, r):
+            join = next(piece.join_id for piece in self.layer(r).outline.rings[0]
+                        if piece.join_id and piece.join_id.incoming.segment_id == "box-0")
+            return {"joining-arc": JoinAddress(join, .42)}
+
+        def derivative(self, r, address):
+            velocity = self.layer(r).outline.frame(address).normal * .4
+            return velocity.real, velocity.imag, self.extent
+
+    factory = VariableOffset(schedule=(0., .5, 1.))
+    # Retain the same generated join and angular parameter across offsets.
+    address = factory.boundaries(0.)["joining-arc"]
+    assert factory.boundaries(1.)["joining-arc"] == address
+    layer = factory.layer(.5)
+    frame = layer.outline.frame(address)
+    _, corners = _render(p.Linear_Extrude(path=factory))
+    point = [frame.position.real, frame.position.imag, layer.position]
+    expected = np.array([frame.normal.real, frame.normal.imag, -.4 / factory.extent])
+    expected /= np.linalg.norm(expected)
+    assert any(np.allclose(n, expected, atol=1e-8) for n in _normals_at(corners, point))
+
+
+def test_factory_rejects_features_that_change_cyclic_order():
+    class Scrambled(VariableSection):
+        def boundaries(self, r):
+            parameters = (.2, .4, .6) if r < .5 else (.2, .6, .4)
+            return {name: SourceAddress("arc", t) for name, t in zip("abc", parameters)}
+
+    with pytest.raises(ValueError, match="features change cyclic order"):
+        p.Linear_Extrude(path=Scrambled()).dumps()
+
+
+@pytest.mark.parametrize("rotational", [False, True])
+def test_factory_scad_readback_matches_direct_solid(tmp_path, rotational):
+    openscad = shutil.which("openscad")
+    if openscad is None:
+        pytest.skip("OpenSCAD executable unavailable")
+    factory = VariableSection(360 if rotational else 8.)
+    model = p.Rotate_Extrude(path=factory) if rotational else p.Linear_Extrude(path=factory)
+    direct, _ = _render(model)
+    scad, stl = tmp_path / "factory.scad", tmp_path / "factory.stl"
+    model.write(scad)
+    subprocess.run([openscad, "-o", str(stl), str(scad)], check=True, capture_output=True, timeout=30)
+    readback = p.Import(str(stl)).renderObj(M3dRenderer()).get_solid_manifold()
+    assert readback.genus() == direct.genus()
+    assert readback.volume() == pytest.approx(direct.volume(), rel=2e-5)

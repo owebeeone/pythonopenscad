@@ -41,10 +41,13 @@ import sys
 from dataclasses import dataclass, field
 from collections import defaultdict
 from typing import List, Tuple
-from pythonopenscad._analytic_extrude import linear_sweep, path_profile, rotate_sweep, scad_mesh
+from pythonopenscad._analytic_extrude import (
+    is_path_factory, linear_sweep, path_profile, rotate_sweep, scad_mesh,
+)
 from pythonopenscad._extrusion_profile import (
     _DefaultExtent, extrusion_extent, open_profile, positive_subdivisions, resolve_extent,
 )
+from pythonopenscad._factory_extrude import factory_extent, factory_sweep
 from pythonopenscad._profiled_extrude import profiled_sweep
 from pythonopenscad.m3dapi import M3dRenderer, RenderContext, RenderContextCrossSection
 from pythonopenscad.render_cache import immutable
@@ -235,7 +238,7 @@ class Arg(object):
 FA_ARG = Arg('_fa', float, None, 'minimum angle (in degrees) of each segment', osc_name='$fa')
 FS_ARG = Arg('_fs', float, None, 'minimum length of each segment', osc_name='$fs')
 FN_ARG = Arg('_fn', int, None, 'fixed number of segments. Overrides $fa and $fs', osc_name='$fn')
-PATH_ARG = Arg('path', path_profile, None, 'An analytic Path or OffsetBoundary in place of children.',
+PATH_ARG = Arg('path', path_profile, None, 'A Path, OffsetBoundary or PathFactory in place of children.',
                kw_only=True)
 
 PROFILE_ARG = Arg('profile', open_profile, None, 'Open analytic offset profile.', kw_only=True)
@@ -1546,9 +1549,14 @@ class _PathExtrusion(PoscParentBase):
         super().check_valid()
         self._validate_profile_options()
         value = getattr(self, self._extent_name)
-        setattr(self, self._extent_name, resolve_extent(value, self.profile, self._extent_name == 'angle'))
+        rotational = self._extent_name == 'angle'
+        extent = (factory_extent(self.path, value, rotational) if is_path_factory(self.path)
+                  else resolve_extent(value, self.profile, rotational))
+        setattr(self, self._extent_name, extent)
 
     def _validate_profile_options(self):
+        if self.profile is not None and is_path_factory(self.path):
+            raise ValueError("PathFactory cannot be combined with profile=")
         if self.profile is not None and self.path is None:
             raise ValueError("profile= requires an analytic path= outline")
         if self.profile is None and (self.profile_fn is not None or self.path_fn is not None):
@@ -1644,6 +1652,9 @@ class Linear_Extrude(_PathExtrusion):
     )
     
     def _build_path(self, overrides):
+        if is_path_factory(self.path):
+            return factory_sweep(self.path, self.height, center=self.center,
+                                 twist=self.twist, slices=self.slices, scale=self.scale_)
         fn = self._path_tessellation(overrides)['fn']
         if self.profile is not None:
             height = resolve_extent(self.height, self.profile, rotational=False)
@@ -1687,6 +1698,8 @@ class Rotate_Extrude(_PathExtrusion):
     )
     
     def _build_path(self, overrides):
+        if is_path_factory(self.path):
+            return factory_sweep(self.path, self.angle, rotational=True)
         tessellation = self._path_tessellation(overrides)
         if self.profile is not None:
             angle = resolve_extent(self.angle, self.profile, rotational=True)
