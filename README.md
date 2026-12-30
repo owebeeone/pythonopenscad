@@ -618,6 +618,30 @@ Run the profiled and constant extrusion tests with the same local dependencies.
 pytest tests/profiled_extrude_test.py tests/analytic_extrude_test.py
 ```
 
+## Import a static GLB
+
+```python
+from pythonopenscad import Cylinder, Import
+from pythonopenscad.glb import write_glb
+
+write_glb(Cylinder(h=8, r=4), "part.glb")
+part = Import("part.glb")
+write_glb(part.translate([10, 0, 0]), "placed.glb")
+```
+
+The direct renderer reads the default scene of a self-contained GLB 2.0 file.
+It applies nested transforms and converts metres with Y up to millimetres with
+Z up. Each mesh must form a closed, outward-oriented solid across its triangle
+primitives. Instances are combined with a Boolean union. Coincident positions
+within a mesh share topology while retaining distinct shading normals and colours.
+Missing normals use flat shading.
+
+Material support covers base colour and blend alpha multiplied by vertex
+colours. Names, full PBR settings and scene metadata are not reconstructed.
+Use static, uncompressed meshes without textures, skinning, morph targets,
+animation, sparse accessors or required extensions. Native OpenSCAD cannot
+read GLB, so use direct rendering for this input.
+
 ## Heightmaps
 
 `Surface("terrain.dat", center=True)` and `surface("relief.png", invert=True)`

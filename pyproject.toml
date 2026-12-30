@@ -21,6 +21,7 @@ classifiers = [
 dependencies = [
     "distributed>=2025.1.0",
     "numpy>=2.2.1",
+    "transforms3d>=0.4.2",
     "shapely>=2,<3",
     "manifold3d>=4.0.0,<5",
     "mapbox-earcut>=1.0.3",

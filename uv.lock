@@ -1548,6 +1548,7 @@ dependencies = [
     { name = "pypng" },
     { name = "shapely", version = "2.1.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "shapely", version = "2.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "transforms3d" },
     { name = "uharfbuzz" },
 ]
 
@@ -1582,6 +1583,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'test'", specifier = ">=7" },
     { name = "pytest-cov", marker = "extra == 'test'", specifier = ">=4" },
     { name = "shapely", specifier = ">=2,<3" },
+    { name = "transforms3d", specifier = ">=0.4.2" },
     { name = "uharfbuzz", specifier = ">=0.48.0" },
 ]
 provides-extras = ["test"]
