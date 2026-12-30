@@ -14,6 +14,7 @@ from pythonopenscad.modifier import (
     get_fragments_from_fn_fa_fs,
 )
 from pythonopenscad._path_sweep import CurveProfile, edge_divisions, with_curve_normals
+from pythonopenscad._primitive_normals import with_cylinder_normals, with_sphere_normals
 from pythonopenscad.render_cache import RenderCache
 from pythonopenscad.text_render import render_text
 from stl import mesh, Mode
@@ -885,8 +886,9 @@ class M3dRenderer(RendererBase):
         return RenderStateCheckManifold.check(self, posc_obj, lambda: self._sphere(radius, fn))
 
     def _sphere(self, radius: float, fn: int = 16) -> RenderContextManifold:
+        manifold = with_sphere_normals(m3d.Manifold.sphere(radius=radius, quality=fn))
         return RenderContextManifold.with_manifold(
-            self, self._apply_properties(m3d.Manifold.sphere(radius=radius, quality=fn))
+            self, set_property(manifold, self.color_prop, self.COLOR_PROP_INDEX)
         )
 
     def cylinder(
@@ -905,17 +907,12 @@ class M3dRenderer(RendererBase):
     def _cylinder(
         self, h: float, r_base: float, r_top: float = -1.0, fn: int = 0, center: bool = False
     ) -> RenderContextManifold:
+        manifold = m3d.Manifold.cylinder(
+            height=h, radius_low=r_base, radius_high=r_top, quality=fn, center=center,
+        )
+        manifold = with_cylinder_normals(manifold, h, r_base, r_top)
         return RenderContextManifold.with_manifold(
-            self,
-            self._apply_properties(
-                m3d.Manifold.cylinder(
-                    height=h,
-                    radius_low=r_base,
-                    radius_high=r_top,
-                    quality=fn,
-                    center=center,
-                )
-            ),
+            self, set_property(manifold, self.color_prop, self.COLOR_PROP_INDEX)
         )
 
     def mesh(

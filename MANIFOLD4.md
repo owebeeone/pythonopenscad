@@ -63,6 +63,17 @@ or ambiguous profiles, width or thickness, nonplanar geometry, clipped or
 external blocks, and annotations are unsupported. Generated SCAD still uses
 native OpenSCAD `import()`, whose DXF reader may reject SPLINE and HATCH.
 
+### Normals for spherical and axial primitives
+
+The direct renderer assigns exact radial normals to spheres and analytic
+side normals to cylinders, cones, and frustums. End caps use axial face
+normals and keep a sharp rim. At a pointed cone tip, each incident triangle
+uses the limiting side normal at the midpoint of its angular wedge. Those
+corner normals share the same geometric tip.
+
+The renderer still uses the Manifold primitive triangles. The direct viewer
+and GLB carry the analytic normals through the existing normal properties.
+
 ### Normals for extruded outlines
 
 Direct `Linear_Extrude` uses the sampled curve tangents of a single imported

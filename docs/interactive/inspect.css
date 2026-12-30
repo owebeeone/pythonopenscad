@@ -1,0 +1,15 @@
+.inspector {display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1rem 0}
+.inspector section {min-width:0; background:#f1f7f6; padding:.8rem; border-radius:.4rem}
+.inspector svg, .inspector model-viewer {width:100%;height:14rem;display:block}
+.inspector svg a {cursor:pointer}
+.inspector svg a:is(:hover,:focus,.active) {stroke:#d45426;stroke-width:.135}
+.inspector section strong {font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:#25595d}
+.inspector .choice {display:inline-block;margin:.1rem;padding:.18rem .35rem;border-radius:.22rem;font-size:.72rem}
+.inspector .active.choice {color:white;background:#085d62}
+.inspector [hidden] {display:none}
+.inspector img {max-height:14rem}
+#listing {overflow:auto;padding:.6rem;background:#132c36;color:#e0f3ef;font-size:.64rem}
+#listing span {display:block;min-width:max-content;padding:0 .25rem}
+#listing span:target,#listing .definition {background:#8f3614;color:white}
+#listing .use {background:#126963;color:white}
+@media(max-width:720px){.inspector{grid-template-columns:1fr}}

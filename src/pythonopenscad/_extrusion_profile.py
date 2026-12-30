@@ -1,10 +1,13 @@
 """Open analytic offset curves for profiled extrusions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 from numbers import Integral
 
 import numpy as np
+
+
+_AUTO = object()
 
 
 @dataclass(frozen=True, init=False)
@@ -20,9 +23,16 @@ class ExtrusionProfile:
     reverse: bool
     join: str
     miter_limit: float
+    provenance: object = field(repr=False, compare=False)
 
-    def __init__(self, segments, *, segment_fn=None, reverse=False, join="round", miter_limit=2.):
+    def __init__(self, segments, *, segment_fn=None, reverse=False, join="round", miter_limit=2.,
+                 provenance=_AUTO):
+        import pythonopenscad_path as path
         from pythonopenscad_path import SourceSegment
+
+        if provenance is _AUTO:
+            provenance = path.capture_provenance() if hasattr(path, "capture_provenance") else None
+        object.__setattr__(self, "provenance", provenance)
 
         segments = tuple(segments)
         counts = {} if segment_fn is None else dict(segment_fn)

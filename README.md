@@ -357,6 +357,21 @@ uv pip install -e '.[test]' -e /path/to/pythonopenscad-path -e /path/to/pythonop
 pytest tests/analytic_extrude_test.py
 ```
 
+### Trace a path from its definition to its uses
+
+In the development version with Path provenance, inspect
+`segment.provenance`, `outline.provenance` and `extrusion.provenance` for
+the Python locations of each operation. Both path extrusion constructors
+and `ExtrusionProfile` accept keyword-only `provenance=site` to forward a
+previously captured location. An explicit `None` disables capture. A path
+used twice keeps its original definition and each use gets its own location.
+These locations stay out of generated SCAD and geometry comparisons.
+
+Run [one outline, two sweeps](examples/gists_paths/shared_outline.py) or
+[build the interactive SVG and GLB preview](dev-docs/path-reference.md#local-implementation-and-preview).
+See the [adapter example](docs/interactive/provenance.md) for forwarding
+an existing trace.
+
 ### Vary an outline with a PathFactory
 
 Pass a `pythonopenscad_path.PathFactory` as `path=` to either extrusion.

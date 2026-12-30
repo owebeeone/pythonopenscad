@@ -36,6 +36,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """
 
 import copy
+from functools import wraps
 from numbers import Integral
 import sys
 from dataclasses import dataclass, field
@@ -1547,8 +1548,30 @@ class Hull(PoscParentBase):
         return renderer.hull(self)
 
 
+def _path_authoring(clazz):
+    """Capture direct path uses before validation or any deferred rendering."""
+    initialize = clazz.__init__
+
+    @wraps(initialize)
+    def author(self, *args, **kwargs):
+        if kwargs.get("path") is not None and "provenance" not in kwargs:
+            try:
+                from pythonopenscad_path import capture_provenance
+            except ImportError:
+                pass  # Older analytic checkouts still support geometry.
+            else:
+                kwargs["provenance"] = capture_provenance()
+        initialize(self, *args, **kwargs)
+
+    clazz.__init__ = author
+    return clazz
+
+
+@dataclass(init=False, repr=False, eq=False)
 class _PathExtrusion(PoscParentBase):
     """Common handling for the mutually exclusive path and child inputs."""
+
+    provenance: object = field(default=None, kw_only=True, compare=False, repr=False)
 
     def check_valid(self):
         super().check_valid()
@@ -1615,6 +1638,7 @@ class _PathExtrusion(PoscParentBase):
         return renderer.path_extrude(self, lambda: self._build_path({}))
 
 
+@_path_authoring
 @apply_posc_transformation_attributes
 class Linear_Extrude(_PathExtrusion):
     """Creates an 3D object with a linear extrusion of a 2D shape."""
@@ -1691,6 +1715,7 @@ class Linear_Extrude(_PathExtrusion):
                                        fn=self._fn if self._fn is not None else POSC_GLOBALS._fn)
 
 
+@_path_authoring
 @apply_posc_transformation_attributes
 class Rotate_Extrude(_PathExtrusion):
     """Creates an 3D object with a rotating extrusion of a 2D shape."""

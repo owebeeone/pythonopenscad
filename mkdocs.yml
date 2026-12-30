@@ -1,0 +1,19 @@
+site_name: Python OpenSCAD
+docs_dir: build/reference
+site_dir: build/site
+theme:
+  name: material
+  font: false
+  palette:
+    primary: teal
+plugins:
+  - search
+nav:
+  - One outline, two sweeps: index.md
+  - Caller provenance: provenance.md
+extra_css:
+  - inspect.css
+extra_javascript:
+  - path-viewer.js
+  - path: model-viewer.min.js
+    type: module
