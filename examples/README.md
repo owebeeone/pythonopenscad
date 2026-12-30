@@ -2,6 +2,25 @@
 
 This directory contains example scripts demonstrating how to use various features of the PyOpenSCAD library.
 
+## Import gists
+
+Run these scripts from the repository root with Python OpenSCAD installed.
+Each creates its own inputs and overwrites its named outputs in the current
+directory. Add `--png` to render the preview with a working graphics context.
+Omit the flag for geometry export alone.
+
+| Script | What to inspect | Output |
+| --- | --- | --- |
+| [GLB round trip](gists_imports/glb_roundtrip.py) | Smooth walls and sharp rims | `placed.glb` |
+| [3MF assembly](gists_imports/three_mf.py) | Bolt holes through two flanges | `flanges.3mf` |
+| [Heightmaps](gists_imports/heightmap.py) | Numeric and PNG samples side by side | `ridges.glb` |
+
+```sh
+python examples/gists_imports/glb_roundtrip.py --png
+python examples/gists_imports/three_mf.py --png
+python examples/gists_imports/heightmap.py --png
+```
+
 ## Viewer Examples
 
 ### Basic Viewer Example

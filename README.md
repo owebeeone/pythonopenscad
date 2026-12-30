@@ -620,11 +620,20 @@ pytest tests/profiled_extrude_test.py tests/analytic_extrude_test.py
 
 ## Import a static GLB
 
+[Run the beacon gist](examples/gists_imports/glb_roundtrip.py) to see how
+smooth tapered walls meet sharp rims. It creates a coloured beacon, imports
+the GLB, moves it 20 mm along X and writes `placed.glb`.
+
+![Reimported teal beacon with smooth walls, gold collars and dark blue rims](examples/gists_imports/glb_roundtrip.png)
+
+The same round trip with a single cylinder uses just two file operations
+around the import.
+
 ```python
 from pythonopenscad import Cylinder, Import
 from pythonopenscad.glb import write_glb
 
-write_glb(Cylinder(h=8, r=4), "part.glb")
+write_glb(Cylinder(h=8, r=4, _fn=32), "part.glb")
 part = Import("part.glb")
 write_glb(part.translate([10, 0, 0]), "placed.glb")
 ```
@@ -642,7 +651,52 @@ Use static, uncompressed meshes without textures, skinning, morph targets,
 animation, sparse accessors or required extensions. Native OpenSCAD cannot
 read GLB, so use direct rendering for this input.
 
+## Import a 3MF assembly
+
+[Run the flange gist](examples/gists_imports/three_mf.py) to drill two blanks
+in one operation. The script creates `blanks.3mf` with two separate discs.
+The centre bore and six bolt holes pass through both of them. The result in
+`flanges.3mf` still has two disconnected parts.
+
+![Two blue flanges with aligned bolt holes and a centre bore](examples/gists_imports/three_mf.png)
+
+```python
+from pythonopenscad import Cylinder, Import, LazyUnion, generate_resources
+
+blank = Cylinder(h=4, r=18, _fn=64)
+assembly = LazyUnion()(blank, blank.translate([0, 0, 10]))
+generate_resources(assembly, three_mf="blanks.3mf")
+bore = Cylinder(h=16, r=7, _fn=48).translate([0, 0, -1])
+generate_resources(Import("blanks.3mf") - bore, three_mf="bored.3mf")
+```
+
+The shorter example cuts only the centre bore. The direct renderer applies nested
+component and build placements, converts units to millimetres and unions all
+instances, including nonprintable references. Overlapping volumes merge.
+Resources outside the build are ignored. Import uses closed geometry and
+leaves out slicer settings and material assignments. External meshes and
+unsupported required extensions are outside this subset.
+
 ## Heightmaps
+
+[Run the heightmap gist](examples/gists_imports/heightmap.py) to generate the
+same ridge from a text grid (teal) and a grayscale PNG (orange). The script
+reverses the image rows and scales the PNG heights back to millimetres.
+An 8-bit PNG rounds samples to 256 levels. Scaling Z also scales the thickness
+of the base.
+
+![Two volcanic ridges generated from numeric heights and PNG pixels](examples/gists_imports/heightmap.png)
+
+For a small example, give the centre sample a height of 4 and its neighbours
+a height of 0. This produces a peak on a 2 mm square base.
+
+```python
+from pathlib import Path
+from pythonopenscad import Surface, generate_resources
+
+Path("peak.dat").write_text("0 0 0\n0 4 0\n0 0 0\n")
+generate_resources(Surface("peak.dat", center=True), stl="peak.stl")
+```
 
 `Surface("terrain.dat", center=True)` and `surface("relief.png", invert=True)`
 build solid meshes directly or emit OpenSCAD's `surface()` command. The direct
@@ -916,14 +970,10 @@ The best things come for free. You're free to use your favorite Python IDE and g
 
       Download the rounded bar as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.3mf).
 
-    * **3MF import** uses `Import("assembly.3mf")` to combine all build items,
-      including nonprintable references. Nested component placements and repeated
-      instances are resolved before converting model units to millimetres.
-      Unbuilt resources are ignored. The direct importer reads closed geometry,
-      leaving out slicer settings and material assignments. External mesh
-      references and unsupported required extensions are outside this subset.
+    * [3MF import](#import-a-3mf-assembly) resolves nested assemblies and repeated instances.
+    * [Static GLB import](#import-a-static-glb) keeps shading normals and base colours.
     * **STL import** reads binary and ASCII STL files, including multiple ASCII solids. For example, `Import("bracket.stl").translate([10, 0, 0])` places an existing mesh in a model. Use a closed, consistently wound mesh. Coordinates are used as stored, without unit conversion. Relative paths resolve from the Python process's working directory during direct rendering.
-    * [SVG and DXF profiles](#import-svg-and-dxf-profiles) can be rendered directly with Manifold. Use `Surface` for PNG or numeric heightmaps. Other import formats require OpenSCAD.
+    * [SVG and DXF profiles](#import-svg-and-dxf-profiles) can be rendered directly with Manifold. Use [`Surface`](#heightmaps) for PNG or numeric heightmaps. Other import formats require OpenSCAD.
 
 * **New:** Includes a simple viewer and a `posc_main` helper function to quickly view models from your scripts (see `pythonopenscad/posc_main.py` and `pythonopenscad/examples/primitive_viewer_example.py`).
 
