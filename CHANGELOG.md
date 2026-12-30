@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.3
+
+- Fix GLB exports where hidden faces showed through solid models and anchor
+  arrows. The exporter now enables blending only when the stored material
+  or a referenced vertex has translucent colour.
+
 ## 3.0.2
 
 - Speed up Manifold render cache comparisons for large meshes. The cache

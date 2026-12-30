@@ -322,3 +322,19 @@ def test_share_a_2d_shape():
         return p.Union()(p.Circle(1), p.Circle(.5))
 
     assert volume(solid(share(cutter()))) == volume(solid(cutter())) < 32
+
+
+@pytest.mark.parametrize("varying", [False, True])
+@pytest.mark.parametrize("alpha", [np.nextafter(1., 0.), .75])
+def test_glb_blending_matches_stored_alpha(tmp_path, varying, alpha):
+    # Interpolating opaque colours can leave alpha one double-precision
+    # step below one, even though it is exactly one in the GLB.
+    solid = m3d.Manifold.cube().set_properties(
+        7, lambda point, _: [0, 0, 0, point[0] if varying else 1, 0, 0, alpha])
+    document, attributes, faces = _glb_mesh(solid, tmp_path / "opacity.glb")
+    material, = document["materials"]
+    stored = material["pbrMetallicRoughness"]["baseColorFactor"][3]
+    if varying:
+        stored *= attributes["COLOR_0"][faces, 3].min()
+    assert stored == np.float32(alpha)
+    assert material.get("alphaMode", "OPAQUE") == ("BLEND" if stored < 1 else "OPAQUE")

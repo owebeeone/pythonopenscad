@@ -129,10 +129,8 @@ class _Writer:
         attributes = {}
         colour = _DEFAULT_COLOUR
         varying = None
-        translucent = False
         if mesh.vert_properties.shape[1] >= 10:
             values = np.clip(mesh.vert_properties[:, 6:10], 0, 1)
-            translucent = bool(values[:, 3].min() < 1)
             if np.ptp(values, axis=0).max() < 1e-6:
                 colour = tuple(values[0].tolist())
             else:
@@ -171,6 +169,13 @@ class _Writer:
         else:
             attributes["COLOR_0"] = self.accessor(
                 np.column_stack((_linear(varying[:, :3]), varying[:, 3])), _FLOAT, _VERTICES)
+        # Decide from the encoded alpha. Interpolated opaque colours can
+        # differ from 1 in float64 but round to 1 on disk. BLEND disables
+        # depth writes in some viewers, letting hidden triangles show through.
+        translucent = colour[3] < 1
+        if varying is not None:
+            alpha = varying[:, 3].astype(np.float32)
+            translucent = bool(np.any(alpha[triangles] < 1))
         if normals is not None:
             attributes["NORMAL"] = self.accessor(normals, _FLOAT, _VERTICES)
         points = points.astype(np.float32)
