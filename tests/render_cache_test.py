@@ -183,3 +183,19 @@ def test_finished_shapes_made_from_a_branch_are_shared(monkeypatch):
 
     p.Union()(part(), part().translate([5, 0, 0])).renderObj(M3dRenderer())
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize('scalar', [int, float])
+def test_numeric_mesh_keys_track_content_and_ignore_aliasing(scalar):
+    from pythonopenscad.render_cache import RenderCache
+
+    key = RenderCache()._comparable
+    rows = [[scalar(0), scalar(1), scalar(2)] for _ in range(100)]
+    snapshot = key(rows)
+    assert snapshot == key([rows[0]] * len(rows))
+    rows[-1][0] = -0.0 if scalar is float else 2 ** 80
+    assert key(rows) != snapshot
+    rows[-1][0] = 0 if scalar is float else 0.0
+    assert key(rows) != snapshot
+    rows[-1] = tuple(rows[0])
+    assert key(rows) != snapshot

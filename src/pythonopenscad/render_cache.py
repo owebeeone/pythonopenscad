@@ -1,4 +1,5 @@
 """Share the rendered geometry of shapes that repeat."""
+import marshal
 import os
 
 import numpy as np
@@ -108,6 +109,18 @@ class RenderCache:
             return kind, value.hex()  # 0.0 == -0.0, but they are not interchangeable.
         if kind in _PLAIN:
             return kind, value
+        # Mesh points and triangle indices can dominate a region's key.
+        # Snapshot plain numeric triples in one pass through the binary encoder
+        # instead of allocating a key per coordinate. Re-read on every render
+        # so in-place edits between yields still invalidate the cached solid.
+        if kind is list and len(value) >= 32 and type(value[0]) is list and len(value[0]) == 3:
+            scalar = type(value[0][0])
+            if (scalar is int or scalar is float) and all(
+                    type(row) is list and len(row) == 3 and type(row[0]) is scalar
+                    and type(row[1]) is scalar and type(row[2]) is scalar for row in value):
+                # Format 2 stores binary floats (including signed zero) and
+                # ignores object sharing. These bytes are local, never loaded.
+                return kind, marshal.dumps(value, 2)
         if kind is list or kind is tuple:
             return kind, tuple([self._comparable(item) for item in value])
         if isinstance(value, (np.ndarray, np.generic)) and not value.dtype.hasobject:

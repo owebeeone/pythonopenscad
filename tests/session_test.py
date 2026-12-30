@@ -182,3 +182,68 @@ def test_a_repeated_model_is_rendered_once(monkeypatch):
         for _ in range(2):
             assert volume(session.render(p.Cube(2) - p.Cube(1))) == pytest.approx(7)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize('method', ['render_regions', 'export_regions'])
+def test_shared_geometry_can_change_between_regions(method):
+    cube = p.Cube(1)
+    model = p.LazyUnion()(region('a', cube), region('b', cube))
+    with p.RenderSession() as session:
+        pending = getattr(session, method)(model)
+        for size in (1, 2):
+            cube.size = [float(size)] * 3
+            result = next(pending)[-1]
+            solid = result if method == 'export_regions' else result.get_solid_manifold()
+            assert solid.volume() == pytest.approx(size ** 3)
+        pending.close()
+
+
+@pytest.mark.parametrize('regions', [render_regions, export_regions])
+def test_region_helpers_accept_render_only_adapter(regions):
+    class Adapter:
+        def render(self, model):
+            return model.renderObj(p.M3dRenderer())
+
+    assert len(list(regions(p.Cube(1), session=Adapter()))) == 1
+
+
+def test_suspended_and_interrupted_exports_do_not_capture_other_renders():
+    cube = p.Cube(1)
+    model = p.LazyUnion()(region('a', cube), region('b', cube))
+    with p.RenderSession() as session:
+        pending = session.export_regions(model)
+        assert next(pending)[2].volume() == pytest.approx(1)
+        assert not session._cache._shape_ids
+        cube.size = [2., 2., 2.]
+        assert volume(session.render(cube)) == pytest.approx(8)
+        assert next(pending)[2].volume() == pytest.approx(8)
+        pending.close()
+        assert not session._cache._shape_ids
+        cube.size = [3., 3., 3.]
+        assert [r[2].volume() for r in session.export_regions(model)] == pytest.approx([27, 27])
+
+
+def test_failed_region_export_drops_comparisons(tmp_path):
+    cube = p.Cube(1)
+    model = p.LazyUnion()(region('a', cube), region('b', p.Surface(file=str(tmp_path / 'missing.dat'))))
+    with p.RenderSession() as session:
+        with pytest.raises(FileNotFoundError):
+            list(session.export_regions(model))
+        assert not session._cache._shape_ids
+        cube.size = [2., 2., 2.]
+        assert volume(session.render(cube)) == pytest.approx(8)
+
+
+@pytest.mark.parametrize('method', ['render_regions', 'export_regions'])
+def test_mesh_edit_between_regions(method):
+    mesh = p.Polyhedron(points=[[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                        faces=[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    model = p.LazyUnion()(region('a', mesh), region('b', mesh))
+    with p.RenderSession() as session:
+        pending = getattr(session, method)(model)
+        for n in (1, 2):
+            mesh.points[1][0] = float(n)
+            result = next(pending)[-1]
+            solid = result if method == 'export_regions' else result.get_solid_manifold()
+            assert solid.volume() == pytest.approx(n / 6)
+        pending.close()
