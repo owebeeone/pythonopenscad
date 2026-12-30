@@ -26,6 +26,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify bundled Path and Lofter against pinned GitHub releases
+        run: python tools/sync_geometry.py --check
+
       - name: Build release distributions
         run: |
           python -m pip install uv

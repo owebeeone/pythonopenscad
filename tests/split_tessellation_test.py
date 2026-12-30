@@ -8,10 +8,6 @@ import pytest
 import pythonopenscad as p
 from analytic_extrude_test import _normals_at, _render, _ring
 
-path_api = pytest.importorskip("pythonopenscad.path")
-if not hasattr(path_api, "Path") or not hasattr(path_api.Line, "sample_parameters"):
-    pytest.skip("Requires the local curve sampling API", allow_module_level=True)
-
 from pythonopenscad.path import (
     Contour, CubicBezier, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer,
     SourceAddress, SourceSegment,

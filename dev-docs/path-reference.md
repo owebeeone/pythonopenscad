@@ -218,8 +218,8 @@ explains the fit. The static page links to the local listing until a matching
 blob exists on the fetched origin/master, when it can pin GitHub links to that
 commit. The published repository is assumed to be owebeeone/pythonopenscad.
 
-From the repository root, use the Python environment with the local Path and
-Lofter dependencies, PNG rendering support, npm and uv. The preview build
+From the repository root, use a Python environment with Python OpenSCAD
+installed, PNG rendering support, npm and uv. The preview build
 checks the model viewer package digest and copies its license. All browser
 assets are served locally.
 

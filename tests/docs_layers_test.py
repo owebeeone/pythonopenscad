@@ -4,12 +4,8 @@ import runpy
 
 import pytest
 
-from pythonopenscad import path
 
 ROOT = Path(__file__).resolve().parents[1]
-pytestmark = pytest.mark.skipif(
-    not path.supports_extrusion() or not hasattr(path, "SourceLocation"),
-    reason="requires analytic sweeps and source locations")
 
 
 @pytest.mark.parametrize("kind,count", [("profile", 22), ("factory", 33)])
@@ -33,3 +29,17 @@ def test_reference_sections(kind, count, monkeypatch):
         assert layers[-1].position == 150
         assert layers[0].boundary.bounds()[1] == (6, 2)
         assert layers[-1].boundary.bounds()[1] == (10, 5)
+
+
+def test_sweep_guide_examples_render_independently():
+    import re
+
+    readme = (ROOT / "README.md").read_text(encoding="utf8")
+    guide = readme.split("## Extrude an analytic path\n", 1)[1].split("\n## ", 1)[0]
+    examples = re.findall(r"^```python\n(.*?)^```", guide, re.M | re.S)
+    assert len(examples) == 4
+    for source, models in zip(examples, (("tapered", "sector"), ("part",), ("cone",), ("part",))):
+        namespace = {}
+        exec(compile(source, "README.md", "exec"), namespace)
+        for name in models:
+            assert namespace[name]._build_path({}).volume() > 0

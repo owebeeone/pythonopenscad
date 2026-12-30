@@ -1555,12 +1555,8 @@ def _path_authoring(clazz):
     @wraps(initialize)
     def author(self, *args, **kwargs):
         if kwargs.get("path") is not None and "provenance" not in kwargs:
-            try:
-                from .path import capture_provenance
-            except ImportError:
-                pass  # Older analytic checkouts still support geometry.
-            else:
-                kwargs["provenance"] = capture_provenance()
+            from .path import capture_provenance
+            kwargs["provenance"] = capture_provenance()
         initialize(self, *args, **kwargs)
 
     clazz.__init__ = author

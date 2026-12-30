@@ -13,11 +13,6 @@ from pythonopenscad.m3dapi import M3dRenderer
 
 from analytic_extrude_test import _normals_at, _render, _ring, _triangle_set
 
-path_api = pytest.importorskip("pythonopenscad.path")
-lofter = pytest.importorskip("pythonopenscad_lofter")
-if not hasattr(path_api, "PathFactory") or not hasattr(lofter, "loft_solid"):
-    pytest.skip("Requires local PathFactory and loft_solid APIs", allow_module_level=True)
-
 from pythonopenscad.path import (
     Contour, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer, SourceAddress,
     SourceSegment,

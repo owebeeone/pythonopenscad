@@ -1,64 +1,28 @@
 # Release Process
 
-## Stable release 2.3.0
+## Verify the bundled geometry releases
 
-Use `gearu plan 2.3.0` for the release review. The package and Gearu both
-use `2.3.0`. The GitHub release workflow publishes the wheel and source
-archive when a GitHub Release is published. Local validation does not publish.
+Run these checks in the primary Python OpenSCAD checkout on a clean master.
+Gearu and GitHub publication both download the tagged Path and Lofter source
+archives and verify their commit IDs, source hashes and licenses against the
+checked-in copies before building. Ordinary builds use the bundled sources
+offline. The wheel checker compares both distributions with those files,
+then renders a factory sweep without standalone Path or Lofter installed.
 
-The live workzone contains preserved local experiments. Do not run a release
-or build uploadable distributions directly from that dirty checkout. Create
-a separate review snapshot first, using Python 3.12 from the workzone:
-
-```powershell
-./.venv/Scripts/python.exe pythonopenscad/tools/stage_release.py --output artifacts/release-review/candidate
-gearu plan 2.3.0 --repo artifacts/release-review/candidate
-```
-
-The snapshot has the original Git history and a local preparation commit;
-the workzone root/member indexes and HEADs are unchanged. Only tracked files
-and an explicit list of release additions are copied. The unfinished untracked `m3d_util.py` and generated
-`my_model.scad` are not copied, and build exclusions protect both distributions.
-The root migration audit, environment and workzone scripts are outside package
-scope. `release.patch` contains the complete reviewable release change.
-
-From the clean snapshot, run the exact checks listed by Gearu:
-
-```powershell
+~~~sh
+python tools/sync_geometry.py --check
 uv run --locked --extra test --python 3.10 python -m pytest -q
 uv build --out-dir dist
 uv run --locked --extra test --python 3.10 python tools/check_release.py dist
-```
+~~~
 
-`uv build` builds the wheel from the sdist. The checker audits both archives,
-checks metadata, rejects local paths/experiments, installs the wheel into a fresh
-environment with Manifold 4.0.0, proves imports resolve under that environment,
-and runs the headless tests including the original 17-context gallery and STL
-round-trip checks. Outputs include archive listings and JUnit test results.
-The GUI test is opt-in (`pytest -m gui`) and is not part of release checks.
-
-Before an actual Gearu release, review and land only the candidate's release
-changes on a clean master checkout. Keep experiments separate. Gearu's plan
-does not execute checks; the commands above do. No tag or publication is needed
-to review the candidate artifacts. See MANIFOLD4.md for intentional API gaps.
-
-## Updating the private path converter
-
-Edit the canonical sources in a local `pythonopenscad-path` checkout, then
-synchronize the private copy before reviewing the Python OpenSCAD change.
-
-```sh
-python tools/sync_path_vendor.py /path/to/pythonopenscad-path
-python tools/sync_path_vendor.py /path/to/pythonopenscad-path --check
-```
-
-Review the canonical change and the corresponding files under
-`src/pythonopenscad/_path_import` together. If the converter's dependencies change,
-update the corresponding entries in `pyproject.toml` and refresh `uv.lock`.
-The regular Python OpenSCAD wheel and source archive carry the private copy.
-Release builds use the checked-in files and need no checkout of the converter
-repository or separate converter release. The release checker runs the SVG and DXF
-import tests against an installed wheel.
+To upgrade, review the upstream tag and dependencies. Update the tag, commit
+and digest in `tools/sync_geometry.py`. Compute the digest from the reviewed
+Git revision by hashing the concatenation of each selected path in sorted
+order (UTF-8), a NUL byte and its raw SHA-256 digest. Include the root LICENSE
+and package Python modules. Run `python tools/sync_geometry.py` and review
+the resulting changes under `_path_import` and `_lofter`. Refresh project
+dependencies and the lockfile if needed. Commit the pins and sources together.
 
 <!-- gearu:release:start -->
 ## Gearu Release Process

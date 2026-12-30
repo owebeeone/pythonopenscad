@@ -13,6 +13,7 @@ lock_command = ["uv", "lock"]
 
 [release]
 checks = [
+  ["uv", "run", "--no-project", "--python", "3.10", "python", "tools/sync_geometry.py", "--check"],
   ["uv", "run", "--locked", "--extra", "test", "--python", "3.10", "python", "-m", "pytest", "-q"],
   ["uv", "build", "--out-dir", "dist"],
   ["uv", "run", "--locked", "--extra", "test", "--python", "3.10", "python", "tools/check_release.py", "dist"],

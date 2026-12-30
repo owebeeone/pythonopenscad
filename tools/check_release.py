@@ -30,6 +30,12 @@ def main():
             with tarfile.open(artifact) as archive:
                 files = {m.name: archive.extractfile(m).read() for m in archive.getmembers() if m.isfile()}
         all_names[artifact.name] = sorted(files)
+        prefix = "" if artifact == wheel else sdist.name.removesuffix(".tar.gz") + "/src/"
+        for bundle in ("_path_import", "_lofter"):
+            directory = root / "src/pythonopenscad" / bundle
+            for source in [directory / "LICENSE", *directory.glob("*.py")]:
+                key = f"{prefix}pythonopenscad/{bundle}/{source.name}"
+                assert files[key] == source.read_bytes(), key
         for name, data in files.items():
             assert not any(part in name.split('/') for part in ('.venv', '.git', '__pycache__', 'artifacts'))
             assert not name.endswith(('m3d_util.py', 'my_model.scad', 'migration-source-sha256.json', '.pyc'))
@@ -57,6 +63,11 @@ def main():
             str(wheel), env=env_vars)
         probe = (
             'import json,sys; from pathlib import Path; from importlib.metadata import version; '
+            'import runpy, importlib.util; '
+            'assert importlib.util.find_spec("pythonopenscad_path") is None; '
+            'assert importlib.util.find_spec("pythonopenscad_lofter") is None; '
+            f'factory = runpy.run_path({str(root / "examples/gists_paths/factory.py")!r}); '
+            'assert factory["model"]._build_path({}).volume() > 0; '
             'import pythonopenscad as p; import anchorscad_lib.threemf as threemf; '
             'assert Path(threemf.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()); '
             'assert Path(p.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()); '

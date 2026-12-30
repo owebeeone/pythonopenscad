@@ -299,12 +299,26 @@ a boundary changes or a tapered tip collapses. See
 
 ## Extrude an analytic path
 
-Use `from pythonopenscad import path` for construction, anchors and factory
-definitions. The extrusion backend uses these same classes. When the analytic
-Path package is installed, the public module re-exports its actual types.
-Without it, the bundled converter provides the planar curve primitives and
-SVG/DXF conversion only. Check `path.supports_extrusion()` for the complete
-path, profile and factory backend. Lofter stays internal to Python OpenSCAD.
+Choose the input that describes how your cross-section changes.
+
+| Shape | Sweep input | Runnable example |
+| --- | --- | --- |
+| One outline, optionally twisted or tapered | `path=outline` or `path=outline.offset(distance)` | [One outline, two sweeps](examples/gists_paths/shared_outline.py) |
+| A shoulder, ledge or groove around the outline | `path=outline, profile=offsets` | [Rounded plinth](examples/gists_paths/profile.py) |
+| Features that move independently | `path=factory` | [Flared sector](examples/gists_paths/factory.py) |
+
+Each example writes GLB and SCAD files. Inspect the GLB for smooth walls
+and sharp cap edges. The [interactive preview](dev-docs/path-reference.md#local-implementation-and-preview)
+also shows how the outline changes at each sampled layer.
+
+### Set up path extrusion
+
+Import curves, addresses and factories from `pythonopenscad.path` so they
+share the backend's types. Python OpenSCAD bundles Path and Lofter, including
+the SVG and DXF converters. A single installation provides all three. Lofter
+joins rings and caps solids internally.
+
+### Sweep a fixed outline
 
 Pass a `pythonopenscad.path.Path` or a resolved `OffsetBoundary` as the
 keyword-only `path=` input to `Linear_Extrude` or `Rotate_Extrude`. Construct a
@@ -352,17 +366,6 @@ sector = Rotate_Extrude(angle=-120, _fn=72, path=profile)
   OpenSCAD output is the same indexed geometry as a `polyhedron` with
   OpenSCAD winding. Python code dumping emits a `polyhedron` snapshot that
   preserves geometry and uses mesh-derived shading when rendered again.
-
-The analytic extrusion API currently uses local development checkouts.
-Install a `pythonopenscad-path` checkout that exports `Path`, `OffsetBoundary`,
-and boundary sampling and bounds, plus a `pythonopenscad-lofter` checkout
-with the `loft_rings` normal callback. The existing vendored SVG/DXF importer
-remains available through the standard Python OpenSCAD installation.
-
-```sh
-uv pip install -e '.[test]' -e /path/to/pythonopenscad-path -e /path/to/pythonopenscad-lofter
-pytest tests/analytic_extrude_test.py
-```
 
 ### Trace a path from its definition to its uses
 
@@ -415,6 +418,12 @@ class WideningSection(PathFactory):
 part = Linear_Extrude(path=WideningSection())
 ```
 
+At `r=0.5`, the right wall is at X=5.5 and height 4. Its derivative
+`(1, 0, 8)` describes one unit of horizontal travel over eight units of
+height. The renderer combines this direction with the edge tangent to
+compute a wall normal. At a sharp corner the two edges have different
+tangents, so they can have different normals at the same point.
+
 - Layers accept `Path` and `OffsetBoundary` outlines. For holes, islands, or
   disjoint components, give each retained ring a stable name in the layer's
   `contours` mapping. Nesting and winding must agree across sampled layers.
@@ -431,7 +440,7 @@ part = Linear_Extrude(path=WideningSection())
   resampling.
 - Use enough samples to keep the loft embedded between layers. A factory
   supplies the entire path and sweep, so `profile=` and child geometry are
-  alternate inputs. The local Lofter checkout needs its `loft_solid` API.
+  alternate inputs.
 
 For sweep-specific layers, override `additional_samples(context)` and return
 extra normalized parameters. `PathFactorySamplingContext` carries the signed
@@ -522,17 +531,20 @@ or angle. An explicit `height=` or `angle=` must agree with that endpoint.
 
 ```python
 from pythonopenscad import ExtrusionProfile, Linear_Extrude
-from pythonopenscad.path import Line, QuadraticBezier, SourceSegment
+from pythonopenscad.path import Contour, Line, Path, QuadraticBezier, SourceSegment
 
+corners = (2+0j, 5+0j, 5+3j, 2+3j)
+edges = tuple(SourceSegment.from_curve(str(i), Line(a, b))
+              for i, (a, b) in enumerate(zip(corners, corners[1:] + corners[:1])))
+outline = Path((Contour(edges),))
 shoulder = ExtrusionProfile((
     SourceSegment.from_curve("entry", QuadraticBezier(-1 + 0j, 0.3 + 2j, 0 + 3j)),
     SourceSegment.from_curve("wall", Line(0 + 3j, 0 + 8j)),
 ))
-part = Linear_Extrude(path=profile, profile=shoulder, profile_fn=12)
+part = Linear_Extrude(path=outline, profile=shoulder, profile_fn=12)
 ```
 
-Here `profile` is the closed outline from the previous example. The offset
-chain can include ledges at constant height or angle and changes in direction
+The offset chain can include ledges at constant height or angle and changes in direction
 for an undercut. `reverse=True` reverses traversal of the chain while keeping
 its source IDs and parameters. `ExtrusionProfile.frame(SourceAddress(...))`
 returns the offset and physical position, plus their analytic derivatives in
@@ -568,11 +580,9 @@ sampled curve, before placement, twist, or taper. For a profile stroke those
 coordinates are (offset, height) or (offset, angle), so its length estimate
 uses both coordinate values. Sweep resolution is applied separately.
 
-```python
-part = Linear_Extrude(path=profile, profile=shoulder,
-                      path_fa=8, path_fs=0.5, profile_fa=10, profile_fs=0.25,
-                      twist=45, slices=32)
-```
+For example, in the shoulder example above, replace `profile_fn=12` with
+`path_fa=8, path_fs=0.5, profile_fa=10, profile_fs=0.25`. Add `twist=45`
+and `slices=32` to twist the shape through 45 degrees over 32 intervals.
 
 An explicit `path_fn` or `profile_fn` takes precedence over angle and length in
 its dimension. A profile's `segment_fn` takes precedence on its named segments.

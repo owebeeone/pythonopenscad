@@ -21,6 +21,7 @@ classifiers = [
 dependencies = [
     "distributed>=2025.1.0",
     "numpy>=2.2.1",
+    "shapely>=2,<3",
     "manifold3d>=4.0.0,<5",
     "mapbox-earcut>=1.0.3",
     "mapbox>=0.18.1",
@@ -53,7 +54,7 @@ exclude = ["src/pythonopenscad/m3d_util.py", "my_model.scad", "**/__pycache__", 
 packages = ["src/pythonopenscad"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/examples", "/assets", "/tools", "/README.md", "/CHANGELOG.md", "/MANIFOLD4.md", "/RELEASE.md", "/AGENTS.md", "/gearu.toml", "/pyproject.toml", "/pytest.ini", "/uv.lock"]
+include = ["/src", "/tests", "/docs/interactive/*.py", "/examples", "/assets", "/tools", "/README.md", "/CHANGELOG.md", "/MANIFOLD4.md", "/RELEASE.md", "/AGENTS.md", "/gearu.toml", "/pyproject.toml", "/pytest.ini", "/uv.lock"]
 
 [tool.hatch.envs.test]
 dependencies = [

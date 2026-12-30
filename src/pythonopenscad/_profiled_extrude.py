@@ -393,7 +393,7 @@ def _twisted_strip(placed, pair, boundaries, reverse, source):
 
 
 def _profiled_walls(rings, placed, outlines, loop, reverse, twist, corner_normals):
-    from pythonopenscad_lofter import loft_rings
+    from ._lofter import loft_rings
 
     boundaries = _matching_keys(rings, loop)
     if not twist:

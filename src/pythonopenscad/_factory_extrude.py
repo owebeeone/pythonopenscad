@@ -229,7 +229,7 @@ def _edge_midpoint(first, last):
 
 def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None, slices=None,
                   scale=None, fn=None, fa=None, fs=None, path_sampling=None):
-    from pythonopenscad_lofter import LoftLayer, loft_solid
+    from ._lofter import LoftLayer, loft_solid
     from .path import PathFactoryApex
 
     twist = 0. if twist is None else twist

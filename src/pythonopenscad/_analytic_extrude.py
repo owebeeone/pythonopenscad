@@ -16,18 +16,12 @@ _AXIS_CONTACT_ERROR = "Rotational path= profiles must meet the axis along edges"
 def is_path_factory(value):
     if value is None:
         return False
-    try:
-        from .path import PathFactory
-    except ImportError:
-        return False
+    from .path import PathFactory
     return isinstance(value, PathFactory)
 
 
 def path_profile(value):
-    try:
-        from .path import OffsetBoundary, Path
-    except ImportError as error:
-        raise ImportError("path= requires a pythonopenscad-path checkout with the analytic Path API") from error
+    from .path import OffsetBoundary, Path
     if not isinstance(value, (Path, OffsetBoundary)) and not is_path_factory(value):
         raise TypeError("path= requires a pythonopenscad.path.Path or OffsetBoundary, or a PathFactory")
     return value
@@ -92,10 +86,7 @@ def _axis_strip(placed, on_axis, normals, loop, reverse):
 
 
 def _closed_sweep(rings, placements, wall_normals, *, loop=False, reverse=False, axis=False):
-    try:
-        from pythonopenscad_lofter import loft_rings
-    except ImportError as error:
-        raise ImportError("path= requires a local pythonopenscad-lofter checkout with loft_rings") from error
+    from ._lofter import loft_rings
 
     if not rings:
         raise ValueError("Analytic extrusion needs a nonempty closed profile")

@@ -32,3 +32,7 @@
 # with the python modules ``pickle``, ``dbm.*``,
 # ``shelve``, ``marshal``, ``anydbm``, & ``bsddb``
 # (among others).
+
+# Match the pinned upstream bytes on all platforms.
+src/pythonopenscad/_path_import/** text eol=lf
+src/pythonopenscad/_lofter/** text eol=lf

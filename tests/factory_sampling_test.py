@@ -12,10 +12,6 @@ from pythonopenscad.render_cache import RenderCache
 
 from factory_extrude_test import _normals_at, _render, _ring, _triangle_set
 
-path_api = pytest.importorskip("pythonopenscad.path")
-if not hasattr(path_api, "PathFactorySamplingContext"):
-    pytest.skip("Requires the local PathFactory sampling API", allow_module_level=True)
-
 from pythonopenscad.path import Path, PathFactory, PathFactoryLayer, SourceAddress
 
 

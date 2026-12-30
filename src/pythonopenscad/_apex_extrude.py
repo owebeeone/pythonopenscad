@@ -7,7 +7,7 @@ from ._analytic_extrude import _mesh_with_normals
 
 
 def apex_solid(outlines, apexes, placements, pins, *, reverse, wall_normals, fan_normals):
-    from pythonopenscad_lofter import loft_rings
+    from ._lofter import loft_rings
     from shapely import Polygon
 
     first = int(0 in apexes)

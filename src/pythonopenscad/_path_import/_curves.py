@@ -1,10 +1,13 @@
 """Planar curves with NumPy batch evaluation in parameter order."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 import math
+from numbers import Real
 
 import numpy as np
+
+from ._provenance import SourceLocation, provenance_field
 
 
 IDENTITY = (1., 0., 0., 1., 0., 0.)
@@ -27,7 +30,29 @@ def _xy(values):
     return values.view(np.float64).reshape(-1, 2)
 
 
+@dataclass(frozen=True)
 class _Curve:
+    provenance: SourceLocation | None = provenance_field()
+
+    @property
+    def _native(self):
+        return self
+
+    def sample_parameters(self, *, fa=None, fs=None):
+        """Return native parameters for angle/length sampling, including both ends."""
+        from ._sampling import circle_radius, curve_parameters, uniform_parameters, validate_resolution
+
+        validate_resolution(None, fa, fs)
+        if fa is None and fs is None:
+            return uniform_parameters((0., 1.), 1)
+        ellipse = getattr(self, "ellipse", None)
+        return curve_parameters(
+            self, (0., 1.), lambda t: self._sample(t, True), fa=fa, fs=fs,
+            linear=isinstance(self._native, Line)
+            or (isinstance(self._native, Arc) and ellipse is None),
+            radius=circle_radius(self), sweep=ellipse.sweep_angle if ellipse is not None else None,
+        )
+
     def evaluate(self, parameters, *, matrix: Affine = IDENTITY, direction=None):
         """Evaluate parameter samples, optionally with a derivative or unit direction.
 
@@ -57,6 +82,73 @@ class _Curve:
             if direction == "normal":
                 derivative *= 1j
         return xy, _xy(derivative).reshape(shape)
+
+
+@dataclass(frozen=True)
+class _Rotation:
+    unit: complex
+    translation: complex
+
+    @classmethod
+    def about(cls, value, pivot):
+        # Converter-only consumers can load the native curves without linear.
+        from anchorscad_lib.linear import Angle, angle
+
+        if not isinstance(value, (Angle, Real)):
+            raise TypeError("Rotation requires an anchorscad-linear Angle or a number in degrees")
+        radians = angle(degrees=value).radians()
+        pivot = complex(pivot)
+        if not all(map(math.isfinite, (radians, pivot.real, pivot.imag))):
+            raise ValueError("Rotation angle and pivot must be finite")
+        unit = complex(math.cos(radians), math.sin(radians))
+        # Use 1 - cos(angle) without cancellation for small angles.
+        translation = complex(2 * math.sin(radians / 2)**2, -unit.imag) * pivot
+        return cls(unit, translation)
+
+    def point(self, point):
+        return self.unit * point + self.translation
+
+
+@dataclass(frozen=True)
+class _RotatedCurve(_Curve):
+    """Rigidly transform a native curve without rebuilding its parameters."""
+
+    curve: _Curve
+    rotation: _Rotation
+
+    @classmethod
+    def from_curve(cls, curve, rotation):
+        if isinstance(curve, cls):
+            rotation = _Rotation(rotation.unit * curve.rotation.unit,
+                                 rotation.point(curve.rotation.translation))
+            curve = curve.curve
+        return cls(curve, rotation, provenance=curve.provenance)
+
+    @property
+    def _native(self):
+        return self.curve
+
+    @property
+    def start(self):
+        return self.rotation.point(self.curve.start)
+
+    @property
+    def end(self):
+        return self.rotation.point(self.curve.end)
+
+    @cached_property
+    def ellipse(self):
+        ellipse = getattr(self.curve, "ellipse", None)
+        if ellipse is None:
+            return None
+        return replace(ellipse, x_axis=self.rotation.unit * ellipse.x_axis,
+                       y_axis=self.rotation.unit * ellipse.y_axis)
+
+    def _sample(self, t, with_derivative):
+        position, derivative = self.curve._sample(t, with_derivative)
+        if with_derivative:
+            derivative = self.rotation.unit * derivative
+        return self.rotation.point(position), derivative
 
 
 @dataclass(frozen=True)
@@ -277,7 +369,8 @@ class EllipticalArc(_EllipticalCurve):
 
     def reversed(self):
         return EllipticalArc(self.center, self.x_axis, self.y_axis,
-                             self.start_angle + self.sweep_angle, -self.sweep_angle)
+                             self.start_angle + self.sweep_angle, -self.sweep_angle,
+                             provenance=self.provenance)
 
 
 Segment = Move | Line | QuadraticBezier | CubicBezier | Arc | EllipticalArc | BezierSpan
