@@ -19,12 +19,12 @@ from pythonopenscad.viewer.model import Model
 from components_test import read_glb
 
 
-path_api = pytest.importorskip("pythonopenscad_path")
+path_api = pytest.importorskip("pythonopenscad.path")
 pytest.importorskip("pythonopenscad_lofter")
 if not hasattr(path_api, "Path"):
     pytest.skip("Requires the local analytic Path API", allow_module_level=True)
 
-from pythonopenscad_path import Contour, EllipticalArc, Line, Path, SourceSegment
+from pythonopenscad.path import Contour, EllipticalArc, Line, Path, SourceSegment
 
 
 def _ring(name, points):

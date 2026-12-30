@@ -18,7 +18,7 @@ from ._profiled_extrude import _Ring, _source_families, _sweep_normal
 
 
 def _layer(factory, r):
-    from pythonopenscad_path import PathFactoryApex, PathFactoryLayer
+    from .path import PathFactoryApex, PathFactoryLayer
 
     layer = factory.layer(r)
     if not isinstance(layer, (PathFactoryLayer, PathFactoryApex)):
@@ -48,7 +48,7 @@ class _Piece:
     parameters: set
 
     def samples(self):
-        from pythonopenscad_path import BoundarySample
+        from .path import BoundarySample
 
         return tuple(BoundarySample(self.piece.address(t), self.piece.frame(t))
                      for t in sorted(self.parameters, reverse=self.piece.direction < 0))
@@ -65,7 +65,7 @@ class _Section:
 
 def _find_address(rings, family, address):
     """Resolve an address against retained analytic intervals, including span sides."""
-    from pythonopenscad_path import JoinAddress, SourceAddress
+    from .path import JoinAddress, SourceAddress
 
     if not isinstance(address, (JoinAddress, SourceAddress)):
         raise ValueError(f"Invalid PathFactory address {address!r}")
@@ -215,7 +215,7 @@ def _available_intervals(section):
 
 
 def _edge_midpoint(first, last):
-    from pythonopenscad_path import SourceAddress
+    from .path import SourceAddress
 
     t = first.t + (last.t - first.t) / 2
     if t == first.t:
@@ -230,7 +230,7 @@ def _edge_midpoint(first, last):
 def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None, slices=None,
                   scale=None, fn=None, fa=None, fs=None, path_sampling=None):
     from pythonopenscad_lofter import LoftLayer, loft_solid
-    from pythonopenscad_path import PathFactoryApex
+    from .path import PathFactoryApex
 
     twist = 0. if twist is None else twist
     factors = np.broadcast_to(1. if scale is None else scale, (2,))

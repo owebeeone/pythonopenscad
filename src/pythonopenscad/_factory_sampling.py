@@ -94,7 +94,7 @@ def _uniform_parameters(parameters, slices):
 def sweep_samples(factory, evaluate, extent, *, rotational, center, twist, scale, slices, fn, fa, fs,
                   path_sampling):
     """Return the refined r, evaluated factory sections, and their resolved outlines."""
-    from pythonopenscad_path import PathFactorySamplingContext
+    from .path import PathFactorySamplingContext
 
     if any(value is not None and (not math.isfinite(value) or value <= 0) for value in (fa, fs)):
         raise ValueError("PathFactory extrusion needs positive finite $fa and $fs")

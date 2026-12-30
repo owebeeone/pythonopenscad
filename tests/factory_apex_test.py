@@ -17,11 +17,11 @@ from pythonopenscad.viewer.model import Model
 from analytic_extrude_test import _normals_at, _render, _ring, _triangle_set
 from components_test import read_glb
 
-path_api = pytest.importorskip("pythonopenscad_path")
+path_api = pytest.importorskip("pythonopenscad.path")
 if not hasattr(path_api, "PathFactoryApex"):
     pytest.skip("Requires the local PathFactory apex API", allow_module_level=True)
 
-from pythonopenscad_path import (
+from pythonopenscad.path import (
     Contour, EllipticalArc, Path, PathFactory, PathFactoryApex, PathFactoryLayer, SourceSegment,
 )
 

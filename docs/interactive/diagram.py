@@ -1,7 +1,7 @@
 """Render a resolved boundary without confusing SVG pieces with authoring IDs."""
 from html import escape
 
-from pythonopenscad_path import EllipticalArc, Line
+from pythonopenscad.path import EllipticalArc, Line
 
 
 def point(z):

@@ -1556,7 +1556,7 @@ def _path_authoring(clazz):
     def author(self, *args, **kwargs):
         if kwargs.get("path") is not None and "provenance" not in kwargs:
             try:
-                from pythonopenscad_path import capture_provenance
+                from .path import capture_provenance
             except ImportError:
                 pass  # Older analytic checkouts still support geometry.
             else:

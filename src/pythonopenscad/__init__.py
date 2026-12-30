@@ -1,3 +1,4 @@
+from . import path
 from ._extrusion_profile import ExtrusionProfile
 from .base import (
     Arg,
@@ -137,6 +138,7 @@ from .resources import generate_resources
 from .session import RenderSession
 
 __all__ = [
+    "path",
     "generate_resources",
     "Component",
     "Ontology",

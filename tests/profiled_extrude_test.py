@@ -14,7 +14,7 @@ import pythonopenscad as p
 from pythonopenscad.glb import write_glb
 from pythonopenscad.m3dapi import M3dRenderer
 from pythonopenscad.viewer.model import Model
-from pythonopenscad_path import (
+from pythonopenscad.path import (
     Contour, CurveSpan, EllipticalArc, Line, Path, QuadraticBezier, SourceAddress, SourceSegment,
 )
 from components_test import read_glb

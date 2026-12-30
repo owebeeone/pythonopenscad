@@ -2,7 +2,7 @@
 from math import pi, tau
 
 from pythonopenscad import Linear_Extrude, Rotate_Extrude, generate_resources
-from pythonopenscad_path import Contour, CubicBezier, EllipticalArc, Line, Path, QuadraticBezier, SourceSegment
+from pythonopenscad.path import Contour, CubicBezier, EllipticalArc, Line, Path, QuadraticBezier, SourceSegment
 
 bottom = SourceSegment.from_curve("base", Line(3, 7))
 right = SourceSegment.from_curve("right", CubicBezier(7, 7.8+0.6j, 6.8+1j, 7+2j))

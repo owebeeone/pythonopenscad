@@ -17,7 +17,7 @@ def is_path_factory(value):
     if value is None:
         return False
     try:
-        from pythonopenscad_path import PathFactory
+        from .path import PathFactory
     except ImportError:
         return False
     return isinstance(value, PathFactory)
@@ -25,16 +25,16 @@ def is_path_factory(value):
 
 def path_profile(value):
     try:
-        from pythonopenscad_path import OffsetBoundary, Path
+        from .path import OffsetBoundary, Path
     except ImportError as error:
         raise ImportError("path= requires a pythonopenscad-path checkout with the analytic Path API") from error
     if not isinstance(value, (Path, OffsetBoundary)) and not is_path_factory(value):
-        raise TypeError("path= requires a pythonopenscad_path.Path or OffsetBoundary, or a PathFactory")
+        raise TypeError("path= requires a pythonopenscad.path.Path or OffsetBoundary, or a PathFactory")
     return value
 
 
 def _resolve(profile):
-    from pythonopenscad_path import Path
+    from .path import Path
 
     profile = path_profile(profile)
     return profile.offset(0) if isinstance(profile, Path) else profile

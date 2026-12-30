@@ -27,8 +27,8 @@ class ExtrusionProfile:
 
     def __init__(self, segments, *, segment_fn=None, reverse=False, join="round", miter_limit=2.,
                  provenance=_AUTO):
-        import pythonopenscad_path as path
-        from pythonopenscad_path import SourceSegment
+        from . import path
+        from .path import SourceSegment
 
         if provenance is _AUTO:
             provenance = path.capture_provenance() if hasattr(path, "capture_provenance") else None
@@ -125,7 +125,7 @@ def _refine_interval(curve, a, b, start, end, max_step):
 
 
 def _sample_profile(profile, profile_fn, fn, max_step, *, fa=None, fs=None):
-    from pythonopenscad_path import Line
+    from .path import Line
     from shapely import LineString
 
     overrides = dict(profile.segment_fn)

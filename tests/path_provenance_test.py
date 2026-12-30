@@ -4,7 +4,7 @@ import pytest
 
 import pythonopenscad as p
 
-path = pytest.importorskip("pythonopenscad_path")
+path = pytest.importorskip("pythonopenscad.path")
 if not hasattr(path, "SourceLocation"):
     pytest.skip("requires Path provenance", allow_module_level=True)
 

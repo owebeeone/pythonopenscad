@@ -116,7 +116,7 @@ def _matching_keys(rings, loop):
 
 
 def _piece_samples(boundary, path_sampling):
-    from pythonopenscad_path import BoundarySample, Line
+    from .path import BoundarySample, Line
 
     if len(boundary.rings) != 1:
         raise ValueError("Profile offsets require one nonempty simple outline")
@@ -135,7 +135,7 @@ def _piece_samples(boundary, path_sampling):
 
 def _smooth_parallel(base, path_sampling, distances):
     """Resolve tangential convex line/circle offsets, including zero-radius arcs."""
-    from pythonopenscad_path import Arc, BoundarySample, EllipticalArc, Frame, Line
+    from .path import Arc, BoundarySample, EllipticalArc, Frame, Line
 
     if len(base.path.contours) != 1:
         return None
@@ -203,7 +203,7 @@ def _smooth_parallel(base, path_sampling, distances):
 
 
 def _miter_parallel(source, distances, limit, path_fs):
-    from pythonopenscad_path import BoundarySample, Frame, Line
+    from .path import BoundarySample, Frame, Line
 
     if len(source.path.contours) != 1 or any(
         not isinstance(span.curve, Line)
@@ -276,7 +276,7 @@ def _resolved_rings(base, distances, path_sampling, profile):
                 raise ValueError(f"Profile offset {distance:g} must leave one nonempty simple outline")
             points = contours[0]
             if path_fs is not None:
-                from pythonopenscad_path import Line
+                from .path import Line
 
                 points = np.concatenate([
                     a + (b - a) * Line(complex(*a), complex(*b)).sample_parameters(fs=path_fs)[:-1, None]

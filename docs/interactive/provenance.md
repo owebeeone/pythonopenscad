@@ -12,7 +12,7 @@ traceback summary like the one stored by AnchorSCAD.
 
 ```python
 from traceback import FrameSummary
-from pythonopenscad_path import Line, SourceLocation, SourceSegment
+from pythonopenscad.path import Line, SourceLocation, SourceSegment
 
 trace = FrameSummary("model.py", 42, "outline")
 site = SourceLocation.from_trace(trace)

@@ -299,7 +299,14 @@ a boundary changes or a tapered tip collapses. See
 
 ## Extrude an analytic path
 
-Pass a `pythonopenscad_path.Path` or a resolved `OffsetBoundary` as the
+Use `from pythonopenscad import path` for construction, anchors and factory
+definitions. The extrusion backend uses these same classes. When the analytic
+Path package is installed, the public module re-exports its actual types.
+Without it, the bundled converter provides the planar curve primitives and
+SVG/DXF conversion only. Check `path.supports_extrusion()` for the complete
+path, profile and factory backend. Lofter stays internal to Python OpenSCAD.
+
+Pass a `pythonopenscad.path.Path` or a resolved `OffsetBoundary` as the
 keyword-only `path=` input to `Linear_Extrude` or `Rotate_Extrude`. Construct a
 closed profile from curves, or call `Path.offset(distance)` to extrude an
 offset. A path extrusion takes its entire profile from `path=`. To extrude a
@@ -307,7 +314,7 @@ Python OpenSCAD shape, attach it as a child as usual.
 
 ```python
 from pythonopenscad import Linear_Extrude, Rotate_Extrude
-from pythonopenscad_path import Contour, Line, Path, SourceSegment
+from pythonopenscad.path import Contour, Line, Path, SourceSegment
 
 corners = (2 + 0j, 5 + 0j, 5 + 3j, 2 + 3j)
 edges = tuple(
@@ -374,7 +381,7 @@ an existing trace.
 
 ### Vary an outline with a PathFactory
 
-Pass a `pythonopenscad_path.PathFactory` as `path=` to either extrusion.
+Pass a `pythonopenscad.path.PathFactory` as `path=` to either extrusion.
 The factory supplies its sampling schedule, its local outline at any normalized
 parameter, and the physical height or rotation angle in degrees. The sweep
 starts at zero. The final layer supplies the signed `height` or `angle`.
@@ -382,7 +389,7 @@ An explicitly supplied extent must agree with that final layer.
 
 ```python
 from pythonopenscad import Linear_Extrude
-from pythonopenscad_path import (
+from pythonopenscad.path import (
     Contour, Line, Path, PathFactory, PathFactoryLayer, SourceAddress, SourceSegment,
 )
 
@@ -470,7 +477,7 @@ regular seam.
 import math
 
 from pythonopenscad import Linear_Extrude
-from pythonopenscad_path import (
+from pythonopenscad.path import (
     Contour, EllipticalArc, Path, PathFactory, PathFactoryApex, PathFactoryLayer,
     SourceSegment,
 )
@@ -508,14 +515,14 @@ geometric vertex and the same triangle fan.
 
 Add `profile=ExtrusionProfile(...)` alongside `path=` to vary an outline's
 offset through a sweep. An extrusion profile is an open chain of
-`pythonopenscad_path.SourceSegment` objects. Use X for signed outward offset
+`pythonopenscad.path.SourceSegment` objects. Use X for signed outward offset
 and Y for physical height in a linear extrusion or degrees in a rotational
 extrusion. The chain starts at Y=0, and its last Y supplies the signed height
 or angle. An explicit `height=` or `angle=` must agree with that endpoint.
 
 ```python
 from pythonopenscad import ExtrusionProfile, Linear_Extrude
-from pythonopenscad_path import Line, QuadraticBezier, SourceSegment
+from pythonopenscad.path import Line, QuadraticBezier, SourceSegment
 
 shoulder = ExtrusionProfile((
     SourceSegment.from_curve("entry", QuadraticBezier(-1 + 0j, 0.3 + 2j, 0 + 3j)),

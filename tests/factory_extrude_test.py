@@ -13,12 +13,12 @@ from pythonopenscad.m3dapi import M3dRenderer
 
 from analytic_extrude_test import _normals_at, _render, _ring, _triangle_set
 
-path_api = pytest.importorskip("pythonopenscad_path")
+path_api = pytest.importorskip("pythonopenscad.path")
 lofter = pytest.importorskip("pythonopenscad_lofter")
 if not hasattr(path_api, "PathFactory") or not hasattr(lofter, "loft_solid"):
     pytest.skip("Requires local PathFactory and loft_solid APIs", allow_module_level=True)
 
-from pythonopenscad_path import (
+from pythonopenscad.path import (
     Contour, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer, SourceAddress,
     SourceSegment,
 )
@@ -256,7 +256,7 @@ def test_linear_factory_twist_and_taper_use_physical_height_with_explicit_slices
 
 
 def test_offset_boundary_layers_retain_join_address_and_use_its_derivative():
-    from pythonopenscad_path import JoinAddress
+    from pythonopenscad.path import JoinAddress
 
     class VariableOffset(VariableSection):
         def layer(self, r):
