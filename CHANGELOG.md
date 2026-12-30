@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.4
+
+- Preserve mixed 3MF display colours on solids and references without
+  splitting the mesh or changing filament assignments.
+- Allow preview STL exports to include selected reference regions.
+  Printable STL exports still exclude references by default.
+
 ## 3.0.3
 
 - Fix GLB exports where hidden faces showed through solid models and anchor

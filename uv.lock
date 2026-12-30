@@ -9,7 +9,7 @@ resolution-markers = [
 
 [[package]]
 name = "anchorscad-3mf"
-version = "0.4.0"
+version = "0.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "datatrees" },
@@ -18,9 +18,9 @@ dependencies = [
     { name = "numpy-stl" },
     { name = "xdatatrees" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a0/b5/0b054ff8caac49af96951e3657b5d0707770647a2fc4dbd8a57d8ef8bdb1/anchorscad_3mf-0.4.0.tar.gz", hash = "sha256:2c13e8a1a37e53d9656216b7398863bbaeaeef56d7d98685b5ec3a13e5708f09", size = 30995, upload-time = "2026-12-30T12:15:50.459Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/27/a6/292cb185a633afb0b5fc54152dbfb2987fc8267952d3c38100970cdf84c4/anchorscad_3mf-0.4.1.tar.gz", hash = "sha256:ecd1e7bb33ff29bd9f34a676b36cda767697dc0a42fbbed6c75a4deae20fd31e", size = 32607, upload-time = "2026-12-30T15:54:53.077Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/e5/08d0a463e6c9386eea7814c9ea9e69c5c18c2d3b7cc831b946341c01a5ef/anchorscad_3mf-0.4.0-py3-none-any.whl", hash = "sha256:67f0bad057c4ced4aad4ecfb991830bb424c9960acfc347251bef8b64209e4f5", size = 28672, upload-time = "2026-12-30T12:15:48.949Z" },
+    { url = "https://files.pythonhosted.org/packages/27/8c/3a608cff0393f5d031434e699f253227bd6dbe45e9ca7c353793e10568fc/anchorscad_3mf-0.4.1-py3-none-any.whl", hash = "sha256:07323875ba001a139da1c4a8ca9b1fc813c27cfb6ebe364e14458bbe0d3d0b19", size = 29632, upload-time = "2026-12-30T15:54:51.873Z" },
 ]
 
 [[package]]
@@ -1525,7 +1525,7 @@ wheels = [
 
 [[package]]
 name = "pythonopenscad"
-version = "3.0.3"
+version = "3.0.4"
 source = { editable = "." }
 dependencies = [
     { name = "anchorscad-3mf" },
@@ -1561,7 +1561,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anchorscad-3mf", specifier = ">=0.4.0" },
+    { name = "anchorscad-3mf", specifier = ">=0.4.1" },
     { name = "anchorscad-linear", specifier = ">=0.2.0" },
     { name = "anchorscad-test-tools", marker = "extra == 'test'", specifier = ">=0.1.0" },
     { name = "datatrees", specifier = ">=0.2.1" },

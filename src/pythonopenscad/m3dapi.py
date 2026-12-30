@@ -22,6 +22,7 @@ from pathlib import Path
 
 
 TM3d = TypeVar("T")
+DEFAULT_RGBA = (0.976, 0.843, 0.173, 1.0)
 
 # Colour map derived from:
 # https://github.com/openscad/openscad/blob/master/src/core/ColorNode.cc#L51
@@ -179,7 +180,8 @@ COLOUR_MAP = {
 
 
 def manifold_to_stl(
-    manifold: m3d.Manifold, filename: str, file_obj=None, mode=Mode.AUTOMATIC, update_normals=True
+    manifold: m3d.Manifold, filename: str, file_obj=None, mode=Mode.AUTOMATIC, update_normals=True,
+    *, extra_shells=(),
 ):
     """Convert a manifold to STL format and either save to a file or write to a file-like object.
 
@@ -190,18 +192,15 @@ def manifold_to_stl(
         mode: Mode to use for the STL file
         update_normals: Whether to update the normals of the mesh
     """
-    m_mesh = manifold.to_mesh()
-    tri_verts = m_mesh.tri_verts
-    points = m_mesh.vert_properties[:, :3]
-
-    # Count number of triangles
-    num_triangles = len(tri_verts)
-
-    # Create an empty data array for the mesh
-    data = np.zeros(num_triangles, dtype=mesh.Mesh.dtype)
-
-    # Efficiently assign triangle vertices
-    data["vectors"] = points[tri_verts]
+    # Preview shells can intersect the solid. Preserve their triangles
+    # without cutting the body or boolean-unioning the labels into it.
+    meshes = [manifold.to_mesh(), *(shell.to_mesh() for shell in extra_shells)]
+    data = np.zeros(sum(len(m.tri_verts) for m in meshes), dtype=mesh.Mesh.dtype)
+    start = 0
+    for part in meshes:
+        end = start + len(part.tri_verts)
+        data["vectors"][start:end] = part.vert_properties[part.tri_verts, :3]
+        start = end
 
     # Create the mesh
     stl_mesh = mesh.Mesh(data)
@@ -765,7 +764,7 @@ class M3dRenderer(RendererBase):
     ALPHA_PROP_INDEX = 6
     
     state: RendererState = field(default_factory=RendererState)
-    color_prop: np.ndarray = field(default_factory=lambda: np.array([0.976, 0.843, 0.173, 1.0]))
+    color_prop: np.ndarray = field(default_factory=lambda: np.array(DEFAULT_RGBA))
 
     def _empty_context(self, node):
         """Infer a skipped node's output type without rendering its subtree."""

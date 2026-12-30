@@ -11,12 +11,15 @@ from .materials import export_regions
 
 def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, scad=None,
                      width=800, height=600, axes=True, template=None,
-                     filament_by_material=None, match_colors=False, slicer_references=False, session=None):
+                     filament_by_material=None, match_colors=False, slicer_references=False, session=None,
+                     stl_references=()):
     """Write selected outputs and return the paths written, keyed by argument name.
 
     SCAD alone needs no mesh. STL combines printable solids, 3MF preserves
     material regions, and PNG and GLB include references. Empty or reference-only
     models skip both printable formats and leave their destinations untouched.
+    For previews, stl_references names nonprintable regions to append as
+    separate shells. STL cannot mark these shells as nonprintable.
     To write related models faster, render them through one ``RenderSession``.
     """
     paths = {key: Path(value) for key, value in
@@ -47,7 +50,11 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, sc
         solid = sum(printable[1:], start=printable[0])
         if solid.status() != m3d.Error.NoError or solid.is_empty():
             raise ValueError(f"Cannot generate STL: {solid.status()}")
-        manifold_to_stl(solid, str(paths["stl"]))
+        if isinstance(stl_references, str):
+            stl_references = (stl_references,)
+        references = [mesh for name, physical, mesh in regions
+                      if not physical and name in stl_references]
+        manifold_to_stl(solid, str(paths["stl"]), extra_shells=references)
     if "three_mf" in paths:
         from .threemf import write_3mf_regions
         write_3mf_regions(regions, paths["three_mf"], name=model.getMetadataName() or "Model",

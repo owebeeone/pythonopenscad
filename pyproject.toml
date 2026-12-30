@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pythonopenscad"
-version = "3.0.3"
+version = "3.0.4"
 authors = [
     { name = "Gianni Mariani", email = "gianni@mariani.ws" },
 ]
@@ -39,7 +39,7 @@ dependencies = [
     "pyglm>=2.8.0",
     "hershey-fonts>=2.1.0",
     "anchorscad-linear>=0.2.0",
-    "anchorscad-3mf>=0.4.0",
+    "anchorscad-3mf>=0.4.1",
 ]
 
 [project.urls]

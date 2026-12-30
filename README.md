@@ -136,6 +136,9 @@ Download the rectangular part as [STL](https://raw.githubusercontent.com/owebeeo
 Pass only the filenames you need. A SCAD-only request skips mesh generation.
 PNG, STL and 3MF reuse one evaluation of the 3D model. PNG includes reference
 geometry, STL merges printable regions and 3MF keeps materials separate.
+For an STL preview, pass `stl_references=("anchor",)` to include reference
+regions named `anchor`. STL treats these as ordinary geometry, so omit
+this option when generating a file for printing.
 The returned dictionary maps generated formats to paths. Empty and
 reference-only models skip printable files and leave existing files untouched.
 

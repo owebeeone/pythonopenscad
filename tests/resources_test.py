@@ -55,3 +55,38 @@ def test_no_window_all_outputs(tmp_path, monkeypatch):
             plain = pixels
         else:
             assert plain != pixels
+
+
+def test_preview_stl_selects_exact_reference_names(tmp_path):
+    obj = p.LazyUnion()(
+        p.Cube(1).setDescriptor(Material("plate")),
+        p.Cube(1).translate([2, 0, 0]).setDescriptor(Material("anchor", False)),
+        p.Cube(1).translate([4, 0, 0]).setDescriptor(Material("an", False)))
+    for names, expected in [((), 1), ("anchor", 3), (("anchor",), 3)]:
+        path = tmp_path / "preview.stl"
+        p.generate_resources(obj, stl=path, stl_references=names)
+        assert mesh.Mesh.from_file(str(path)).x.max() == expected
+
+
+def test_3mf_corner_colours_for_references_and_solids(tmp_path):
+    from xml.etree import ElementTree as ET
+    import manifold3d as m3d
+    from pythonopenscad.threemf import write_3mf_regions
+
+    solid = m3d.Manifold.cube().set_properties(
+        7, lambda pt, _: [0, 0, 0, pt[0], 0, 1 - pt[0], 1])
+    path = tmp_path / "mixed.3mf"
+    write_3mf_regions([("plate", True, solid), ("anchor", False, solid)], path)
+    with ZipFile(path) as archive:
+        root = ET.fromstring(archive.read("3D/3dmodel.model"))
+    groups = {group.get("id"): [c.get("color") for c in group]
+              for group in root.findall(".//{*}colorgroup")}
+    for name in ("plate", "anchor"):
+        obj = root.find(f".//{{*}}object[@name='{name}']")
+        xs = [float(v.get("x")) for v in obj.findall(".//{*}vertex")]
+        assert len(xs) == 8
+        for tri in obj.findall(".//{*}triangle"):
+            for i in (1, 2, 3):
+                index = int(tri.get(f"p{i}", tri.get("p1")))
+                expected = "#FF0000" if xs[int(tri.get(f"v{i}"))] else "#0000FF"
+                assert groups[tri.get("pid")][index] == expected
