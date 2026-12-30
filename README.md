@@ -177,10 +177,22 @@ transforms and Boolean operations are evaluated again in their model context.
 
 ## Labelled components and GLB
 
-GLB is for viewing in tools such as Blender. It keeps materials and colours
-and preserves provided per-vertex shading normals recorded on the mesh, including
-path-derived directions and split normals at sharp edges. Use STL or 3MF for
-printable geometry. To identify things in a model, give each region a
+Use **GLB for viewing** and **3MF for printing**. A cylinder rim shows why.
+At the same position the wall normal points outward and the cap normal
+points up or down. Python OpenSCAD writes separate rendering vertices at
+that position with different [glTF `NORMAL` attributes](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes).
+This keeps the wall smooth and the rim sharp, and carries analytic normals
+from path extrusions into viewers alongside materials and colours.
+
+[3MF Core §4.1](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md#41-meshes)
+defines geometric face normals through triangle winding. Its vertex and
+triangle records have no field for authored vertex or corner shading normals.
+The [Displacement extension §3.2.1](https://github.com/3MFConsortium/spec_displacement/blob/master/3MF%20Displacement%20Extension.md#321-normvector)
+uses vectors to specify the direction of displacement. Viewers cannot rely on
+those vectors for shading. Our 3MF exporter rejoins vertices split for shading
+so adjoining triangles share the same printable edge.
+
+To identify things in a model, give each region a
 `Component`. An `Ontology` says what the names mean, as links from a name to a
 broader one. A name can have several broader ones.
 
@@ -880,6 +892,12 @@ The best things come for free. You're free to use your favorite Python IDE and g
 
       Download the rounded bar as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.3mf).
 
+    * **3MF import** uses `Import("assembly.3mf")` to combine all build items,
+      including nonprintable references. Nested component placements and repeated
+      instances are resolved before converting model units to millimetres.
+      Unbuilt resources are ignored. The direct importer reads closed geometry,
+      leaving out slicer settings and material assignments. External mesh
+      references and unsupported required extensions are outside this subset.
     * **STL import** reads binary and ASCII STL files, including multiple ASCII solids. For example, `Import("bracket.stl").translate([10, 0, 0])` places an existing mesh in a model. Use a closed, consistently wound mesh. Coordinates are used as stored, without unit conversion. Relative paths resolve from the Python process's working directory during direct rendering.
     * [SVG and DXF profiles](#import-svg-and-dxf-profiles) can be rendered directly with Manifold. Use `Surface` for PNG or numeric heightmaps. Other import formats require OpenSCAD.
 

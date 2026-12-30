@@ -1195,8 +1195,12 @@ class M3dRenderer(RendererBase):
     def _import_file(self, file: str, layer: str, convexity: int) -> RenderContextManifold:
         if not file:
             raise ValueError("Import requires a filename")
+        if Path(file).suffix.lower() == ".3mf":
+            from .threemf import import_3mf
+
+            return import_3mf(self, file)
         if Path(file).suffix.lower() != ".stl":
-            raise NotImplementedError(f"Manifold import supports STL, SVG paths, and DXF outlines: {file}")
+            raise NotImplementedError(f"Manifold import supports STL, 3MF, SVG paths, and DXF outlines: {file}")
 
         try:
             blocks = [part.vectors for part in mesh.Mesh.from_multi_file(

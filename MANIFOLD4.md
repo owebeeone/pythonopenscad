@@ -16,7 +16,7 @@ Complex concave sums can be slow.
 
 ## Geometry import
 
-The direct renderer imports ASCII and binary STL meshes, filled SVG paths,
+The direct renderer imports ASCII and binary STL meshes, 3MF builds, filled SVG paths,
 and planar DXF outlines.
 The direct renderer also builds closed solids from PNG and numeric heightmaps
 using `surface()`. Use the OpenSCAD executable for other import formats.

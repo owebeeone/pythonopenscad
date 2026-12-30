@@ -59,3 +59,35 @@ def write_3mf_regions(rendered, filename, *, name="Model", template=None, filame
         raise ValueError("Filament settings require an OrcaProject template")
     threemf.write_3mf(consistent, filename, name=name, slicer_references=slicer_references,
                       annotations=known)
+
+
+def import_3mf(renderer, filename):
+    """Union every build occurrence, including nonprintable references, as OpenSCAD does."""
+    import manifold3d as m3d
+
+    model = threemf.read_model(filename)
+    units = {"micron": .001, "millimeter": 1, "centimeter": 10, "inch": 25.4,
+             "foot": 304.8, "meter": 1000}
+    if model.unit not in units:
+        raise ValueError(f"Unknown 3MF unit {model.unit!r}")
+    meshes = {}
+    instances = []
+    for _, obj, placement in threemf.mesh_instances(model):
+        if obj.id not in meshes:
+            vertices = np.asarray(obj.mesh.vertices.vertices, dtype=float)
+            faces = np.asarray(obj.mesh.triangles.triangles)
+            if (vertices.ndim != 2 or vertices.shape[1] != 3 or not np.isfinite(vertices).all()
+                    or faces.ndim != 2 or faces.shape[1] != 3 or not faces.size
+                    or faces.min() < 0 or faces.max() >= len(vertices)):
+                raise ValueError(f"Invalid 3MF mesh on object {obj.id}")
+            try:
+                context = renderer._mesh(vertices, faces.astype(np.uint32))
+            except m3d.ManifoldError as error:
+                raise ValueError(f"Invalid 3MF solid on object {obj.id}") from error
+            solid = context.get_solid_manifold()
+            if solid.status() != m3d.Error.NoError or solid.is_empty():
+                raise ValueError(f"3MF object {obj.id} must form a closed manifold")
+            meshes[obj.id] = context
+        # Place in document units first so scaling also converts the translation.
+        instances.append(meshes[obj.id].transform(placement).scale(units[model.unit]))
+    return renderer._union(instances).to_single_solid()
