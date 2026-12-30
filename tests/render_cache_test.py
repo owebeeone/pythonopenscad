@@ -97,12 +97,12 @@ def test_edits_show_up_when_a_renderer_is_reused(built):
 
 
 @pytest.mark.parametrize('fail', [False, True])
-def test_nothing_is_kept_after_a_render(fail):
+def test_nothing_is_kept_after_a_render(fail, tmp_path):
     renderer = M3dRenderer()
     model = p.Union()(p.Cube(1), p.Cube(1))
     if fail:
-        with pytest.raises(NotImplementedError):
-            model.append(p.Surface(file='x.dat')).renderObj(renderer)
+        with pytest.raises(FileNotFoundError):
+            model.append(p.Surface(file=str(tmp_path / 'missing.dat'))).renderObj(renderer)
     else:
         model.renderObj(renderer)
     assert renderer.state.cache.is_empty()

@@ -1234,7 +1234,9 @@ class M3dRenderer(RendererBase):
     def _surface(
         self, file: str, center: bool, invert: bool, convexity: int
     ) -> RenderContextManifold:
-        raise NotImplementedError("surface is not implemented")
+        from ._heightmap import heightmap_mesh
+
+        return self._mesh(*heightmap_mesh(file, center, invert))
 
     def fill(self, posc_obj: PoscRendererBase) -> RenderContextCrossSection:
         return RenderStateCheckCrossSection.check(self, posc_obj, lambda ops: self._fill(ops))

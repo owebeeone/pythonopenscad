@@ -18,7 +18,8 @@ Complex concave sums can be slow.
 
 The direct renderer imports ASCII and binary STL meshes, filled SVG paths,
 and planar DXF outlines.
-Use the OpenSCAD executable for other import formats and `surface()`.
+The direct renderer also builds closed solids from PNG and numeric heightmaps
+using `surface()`. Use the OpenSCAD executable for other import formats.
 
 ```python
 from pythonopenscad import Import, Linear_Extrude

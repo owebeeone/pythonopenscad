@@ -606,6 +606,23 @@ Run the profiled and constant extrusion tests with the same local dependencies.
 pytest tests/profiled_extrude_test.py tests/analytic_extrude_test.py
 ```
 
+## Heightmaps
+
+`Surface("terrain.dat", center=True)` and `surface("relief.png", invert=True)`
+build solid meshes directly or emit OpenSCAD's `surface()` command. The direct
+renderer needs no OpenSCAD executable. Give it at least two rows and two columns.
+
+- For text files, use whitespace-separated heights, starting at the lowest Y.
+  Blank lines and lines beginning with `#` are ignored. Short rows are padded
+  with zeros. The base is one unit below the lowest supplied height, capped at Z=0.
+- For PNGs, the bottom row starts at Y=0. Luminance maps to heights from 0 to
+  100 ignoring alpha, with up to 16 bits per channel. The base is one unit
+  below the lowest height. `invert=True` negates PNG heights following
+  [OpenSCAD's corrected inversion](https://github.com/openscad/openscad/commit/1ee676b0ea2e23a86553a931ff1d805fae7bbe7c).
+- Samples are one unit apart. Centering shifts only X and Y. Each grid cell
+  uses four triangles meeting at its mean height, so large images can generate
+  millions of triangles.
+
 ## Import SVG and DXF profiles
 
 `Import` reads filled SVG paths and closed planar DXF outlines as 2D geometry.
@@ -864,7 +881,7 @@ The best things come for free. You're free to use your favorite Python IDE and g
       Download the rounded bar as [STL](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.stl) or [3MF](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/models/minkowski-rounded-bar.3mf).
 
     * **STL import** reads binary and ASCII STL files, including multiple ASCII solids. For example, `Import("bracket.stl").translate([10, 0, 0])` places an existing mesh in a model. Use a closed, consistently wound mesh. Coordinates are used as stored, without unit conversion. Relative paths resolve from the Python process's working directory during direct rendering.
-    * [SVG and DXF profiles](#import-svg-and-dxf-profiles) can be rendered directly with Manifold. Use the OpenSCAD executable for other import formats and for `surface()`.
+    * [SVG and DXF profiles](#import-svg-and-dxf-profiles) can be rendered directly with Manifold. Use `Surface` for PNG or numeric heightmaps. Other import formats require OpenSCAD.
 
 * **New:** Includes a simple viewer and a `posc_main` helper function to quickly view models from your scripts (see `pythonopenscad/posc_main.py` and `pythonopenscad/examples/primitive_viewer_example.py`).
 

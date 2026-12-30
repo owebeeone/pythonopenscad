@@ -113,10 +113,10 @@ def test_show_only_does_not_leak_into_the_next_render():
             assert volume(session.render(p.Union()(p.Cube(1), p.Cube(3).translate([5, 0, 0])))) == pytest.approx(28)
 
 
-def test_a_failed_render_does_not_spoil_the_session():
+def test_a_failed_render_does_not_spoil_the_session(tmp_path):
     with p.RenderSession() as session:
-        with pytest.raises(NotImplementedError):
-            session.render(p.Union()(p.Cube(1), p.Surface(file='x.dat')))
+        with pytest.raises(FileNotFoundError):
+            session.render(p.Union()(p.Cube(1), p.Surface(file=str(tmp_path / 'missing.dat'))))
         assert volume(session.render(p.Union()(p.Cube(1)))) == pytest.approx(1)
 
 
