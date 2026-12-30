@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.2
+
+- Speed up Manifold render cache comparisons for large meshes. The cache
+  checks point and triangle data afresh for each region, so edits between
+  region reads still take effect.
+
 ## 3.0.1
 
 - Fixed an intermittent OpenGL crash during repeated PNG previews. Each
