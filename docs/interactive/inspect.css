@@ -13,3 +13,20 @@
 #listing span:target,#listing .definition {background:#8f3614;color:white}
 #listing .use {background:#126963;color:white}
 @media(max-width:720px){.inspector{grid-template-columns:1fr}}
+.scrub {grid-column:1/-1; font-size:.8rem; font-variant-numeric:tabular-nums}
+.scrub div {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.4rem}
+.scrub label {font-weight:700; color:#085d62}
+.scrub input {flex:1; accent-color:#087f83; cursor:pointer}
+.scrub button {font-size:1rem; color:#085d62; background:#e5f3ef; border-radius:50%; width:2rem;height:2rem;cursor:pointer}
+.scrub button:disabled {opacity:.4; cursor:default}
+.stage, .sections {position:relative}
+.stage .loop, .sections .ghost {position:absolute;inset:0;pointer-events:none}
+.stage .loop {filter:drop-shadow(0 0 1px white)}
+.sections .ghost {stroke:#657d84;stroke-width:.035;stroke-dasharray:.12 .1}
+.sections [data-section] {position:relative}
+.sweep [data-details] {font-size:.72rem}
+#listing .driver {background:#126963;color:white}
+.chart {grid-column:1/-1}
+.chart svg {height:auto; margin-top:.45rem; font-size:12px; fill:#25595d}
+.chart circle {fill:#087f83;cursor:pointer;stroke:transparent;stroke-width:6px}
+.chart circle:is(.selected,:hover) {fill:#ed541c;stroke:#ed541c55}

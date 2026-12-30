@@ -235,5 +235,25 @@ Open http://127.0.0.1:8765/ and select the right or left curve. Switch
 between linear and rotate. The highlighted definition must stay fixed while
 the highlighted use changes. Select a rounded corner and check both
 definitions. Verify the links and PNG previews with JavaScript disabled.
-Factory layer navigation, AnchorSCAD integration and publication remain future
-work.
+
+### Variable-section pages
+
+Use [Profile layers](http://127.0.0.1:8765/profile/) to step from layer 11 to
+12 without changing height. Compare the dashed first outline with the selected
+one. The [profile gist](../examples/gists_paths/profile.py) names the foot,
+ledge and rim. The offset plot shows the two ledge positions on a vertical line.
+
+On [Factory layers](http://127.0.0.1:8765/factory/) select the outer edge and
+move from the first section to the last. The [factory gist](../examples/gists_paths/factory.py)
+changes both the radial reach and the height. The selected edge should keep
+its source link. The orange loop should follow the model as the camera orbits.
+The loop represents the placed input outline and intentionally shows through
+the mesh. It does not slice the GLB.
+
+The [page builder](../docs/interactive/layers.py) is specific to these two
+deterministic examples. It reuses the renderer's profile and factory samplers
+and checks the placed section vertices against the solid before exporting.
+Only accepted factory layers are displayed. For arbitrary stateful factories,
+capture accepted layers during rendering before extending this approach.
+Multi-ring sections, collapsed endpoints, AnchorSCAD integration and
+publication remain future work.

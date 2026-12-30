@@ -10,6 +10,7 @@ import tarfile
 
 from pythonopenscad import generate_resources
 from diagram import diagram
+from layers import stage_layers
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -26,14 +27,14 @@ def stage_viewer(archive):
             (OUT / dst).write_bytes(package.extractfile("package/" + src).read())
 
 
-def github_source():
+def github_source(source):
     """Use only a matching blob at the fetched upstream revision."""
     def git(*args):
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
     try:
         revision = git("rev-parse", "origin/master").decode().strip()
-        name = SOURCE.relative_to(ROOT).as_posix()
-        if git("show", f"{revision}:{name}") == SOURCE.read_bytes():
+        name = source.relative_to(ROOT).as_posix()
+        if git("show", f"{revision}:{name}") == source.read_bytes():
             return f"https://github.com/owebeeone/pythonopenscad/blob/{revision}/{name}"
     except (OSError, subprocess.CalledProcessError):
         pass
@@ -49,7 +50,7 @@ def build(archive):
     example = runpy.run_path(str(SOURCE))
     outline, expanded = example["outline"], example["expanded"]
     source = SOURCE.read_text()
-    base = github_source()
+    base = github_source(SOURCE)
     lines = {}
     links = {}
     choices = []
@@ -103,6 +104,9 @@ stroke follows one source, even where the SVG uses several cubic pieces.
 <section><strong>02 · Used by</strong><div>{" ".join(uses)}</div>{"".join(panels)}</section>
 </div>
 
+Explore variable sections with the [profile layer selector](profile.md) or
+the [factory layer selector](factory.md).
+
 ## Run the example
 
 Download the [Python file](shared_outline.py) or [SVG](outline.svg).
@@ -115,11 +119,16 @@ Download the [reference index](llms.txt) or [complete text of this preview](llms
 <pre id="listing">{listing}</pre>
 '''
     (OUT / "index.md").write_text(content)
+    chapters = []
+    for kind in ("profile", "factory"):
+        file = SOURCE.with_name(kind + ".py")
+        chapters.append(stage_layers(file, OUT, github_source(file)))
     (OUT / "llms.txt").write_text("# Python OpenSCAD development preview\n\n"
         "- [One outline, two sweeps](./)\n- [Caller provenance](./provenance/)\n"
+        "- [Profile layers](./profile/)\n- [Factory layers](./factory/)\n"
         "- [Runnable example](./shared_outline.py)\n- [Full text](./llms-full.txt)\n")
     (OUT / "llms-full.txt").write_text(intro + "\n```python\n" + source + "```\n\n"
-        + (HERE / "provenance.md").read_text().replace("(index.md)", "(./)"))
+        + "".join(chapters) + (HERE / "provenance.md").read_text().replace("(index.md)", "(./)"))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,8 @@ plugins:
   - search
 nav:
   - One outline, two sweeps: index.md
+  - Profile layers: profile.md
+  - Factory layers: factory.md
   - Caller provenance: provenance.md
 extra_css:
   - inspect.css

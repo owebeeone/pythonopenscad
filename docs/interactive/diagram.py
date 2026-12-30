@@ -54,7 +54,7 @@ def commands(piece, curve, tolerance):
     return result
 
 
-def diagram(boundary, links):
+def diagram(boundary, links, *, bounds=None):
     """One focus target per source, even across rings and disconnected intervals."""
     curves = {s.id: s.spans[0].curve if len(s.spans) == 1 else None
               for contour in boundary.path.contours for s in contour.segments}
@@ -69,11 +69,11 @@ def diagram(boundary, links):
             lo, hi = piece.t_range
             groups.setdefault(ids, []).append(
                 f'<path data-range="{lo:.8g} {hi:.8g}" d="{" ".join(data)}"/>')
-    (xmin, ymin), (xmax, ymax) = boundary.bounds()
+    (xmin, ymin), (xmax, ymax) = bounds or boundary.bounds()
     pad = max(xmax-xmin, ymax-ymin)*.1
     view = f"{xmin-pad} {-ymax-pad} {xmax-xmin+2*pad} {ymax-ymin+2*pad}"
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}" '
-           'aria-label="Offset outline. Select a curve to see its definition." '
+           'aria-label="Section outline. Select a curve to see its definition." '
            'fill="none" stroke="#087f83" stroke-width=".075" stroke-linecap="round">']
     for ids, paths in groups.items():
         label = escape(" + ".join(ids))
