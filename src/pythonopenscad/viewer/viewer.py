@@ -9,6 +9,7 @@ Solution:
 Use the ESC key to close the viewer (already implemented)
 """
 
+from contextlib import contextmanager
 import time
 import numpy as np
 import ctypes
@@ -237,16 +238,14 @@ class Viewer(ViewerBase):
 
     def close(self):
         """Close the viewer."""
-        self._discard_normal_variants()
-        # Avoid calling glut functions if the window doesn't exist or GLUT isn't initialized
         if self.window_id is not None and Viewer._initialized:
             try:
-                if PYOPENGL_VERBOSE:
-                    print(f"Viewer: Closing window {self.window_id} for instance {self.instance_id}")
-                glut.glutDestroyWindow(self.window_id)
+                with self._current_window():
+                    self._release_models()
+                    glut.glutDestroyWindow(self.window_id)
             except Exception as e:
                 if PYOPENGL_VERBOSE:
-                    print(f"Viewer: Error destroying window {self.window_id}: {e}")
+                    print(f"Viewer: Error closing window: {e}")
         self.window_id = None
         
         # Remove this instance from the registry
@@ -1604,23 +1603,30 @@ class Viewer(ViewerBase):
     def _prepare_models(self, models):
         if self.use_coalesced_models and models:
             return [model for model in Model.create_coalesced_models(models) if model.num_points]
-        return models
+        return [model.for_window() for model in models]
 
-    def _discard_normal_variants(self):
-        if not self._normal_variants or not self.window_id:
-            self._normal_variants.clear()
-            return
+    @contextmanager
+    def _current_window(self):
+        """Run GL operations in this viewer, preserving other live windows."""
         previous = glut.glutGetWindow()
-        if previous != self.window_id:
-            glut.glutSetWindow(self.window_id)
         try:
-            for models in self._normal_variants.values():
-                for model in models:
-                    model.delete()
-            self._normal_variants.clear()
+            if previous != self.window_id:
+                glut.glutSetWindow(self.window_id)
+                if glut.glutGetWindow() != self.window_id:
+                    raise RuntimeError("Cannot activate the viewer's OpenGL context")
+            yield
         finally:
             if previous and previous != self.window_id:
                 glut.glutSetWindow(previous)
+
+    def _release_models(self):
+        """Called only with the owning window active, before update or close."""
+        for model in self.models:
+            model.delete()
+        for variants in self._normal_variants.values():
+            for model in variants:
+                model.delete()
+        self._normal_variants.clear()
 
     def _visible_models(self, normal_mode=NormalMode.PROVIDED):
         if normal_mode is NormalMode.COMPUTED and not self._computed_normal_materials:
@@ -1998,36 +2004,23 @@ class Viewer(ViewerBase):
 
     def update_models(self, models: List[Model]):
         """Update the models displayed by the viewer and re-initialize GL resources."""
-        self._discard_normal_variants()
-        # Clean up old model resources first
-        for old_model in self.models:
-            old_model.delete()
+        if not self.window_id:
+            self._set_models(models)
+            self._compute_scene_bounds()
+            self._reset_view()
+            return
 
-        self._set_models(models)
-
-        # Recompute scene bounds and reset camera
-        self._compute_scene_bounds()
-        self._reset_view()
-
-        # Initialize GL resources for the new models
-        if self.window_id and self.window_id == glut.glutGetWindow():
-            if PYOPENGL_VERBOSE:
-                print(
-                    f"Viewer: Initializing GL resources for updated models in window {self.window_id}"
-                )
+        with self._current_window():
+            self._release_models()
+            self._set_models(models)
+            self._compute_scene_bounds()
+            self._reset_view()
             for model in self.models:
                 try:
                     model.initialize_gl_resources()
                 except Exception as e:
                     if PYOPENGL_VERBOSE:
-                        print(f"Viewer: Error initializing GL resources for an updated model: {e}")
-        elif PYOPENGL_VERBOSE:
-            print(
-                "Viewer: Warning - Cannot initialize updated model GL resources. Window ID mismatch or invalid window."
-            )
-
-        # Request redisplay
-        if self.window_id:
+                        print(f"Viewer: Error initializing updated model: {e}")
             glut.glutPostRedisplay()
 
     def get_current_window_dims(self) -> Tuple[int, int]:
@@ -2304,17 +2297,8 @@ def terminate(viewer: Viewer):
     if PYOPENGL_VERBOSE:
         print("Viewer: ESC key pressed, terminating application")
     
-    # Close the window immediately to stop the display loop
-    try:
-        if viewer.window_id is not None:
-            if PYOPENGL_VERBOSE:
-                print(f"Viewer: Destroying window {viewer.window_id}")
-            glut.glutDestroyWindow(viewer.window_id)
-            viewer.window_id = None
-    except Exception as e:
-        if PYOPENGL_VERBOSE:
-            print(f"Viewer: Error destroying window: {e}")
-    
+    viewer.close()
+
     # Try normal GLUT termination
     try:
         if PYOPENGL_VERBOSE:

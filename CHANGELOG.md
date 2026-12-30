@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+- Fixed an intermittent OpenGL crash during repeated PNG previews. Each
+  viewer now releases its own graphics buffers before closing the window
+  or replacing the model. Multiple windows can share geometry safely.
+
 ## 2.5.0
 
 - Added `RenderSession`, which shares repeated shapes between renders of related

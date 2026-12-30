@@ -1,4 +1,5 @@
 import sys
+from copy import copy
 from dataclasses import replace
 import numpy as np
 import manifold3d as m3d
@@ -148,6 +149,12 @@ class Model:
 
     def num_triangles(self) -> int:
         return len(self.data) // (3 * self.stride)
+
+    def for_window(self):
+        """Share CPU geometry, never another context's buffer names."""
+        model = copy(self)
+        model.vao = model.vbo = None
+        return model
 
     def initialize_gl_resources(self):
         """Initialize OpenGL resources (VBO and VAO) for this model."""
@@ -729,7 +736,11 @@ class Model:
                 pass
 
     def delete(self):
-        """Delete OpenGL resources."""
+        """Release buffers while the allocating context is current.
+
+        Never call GL from a destructor. Collection can run in a later window
+        where the same integer IDs refer to unrelated live buffers.
+        """
         gl_ctx: GLContext = self.gl_ctx
         if gl_ctx.has_3_3 and self.vao:
             try:
@@ -758,10 +769,6 @@ class Model:
                 if PYOPENGL_VERBOSE:
                     print(f"Model.delete: Error deleting VBO: {e}")
             self.vbo = None
-
-    def __del__(self):
-        """Destructor to clean up OpenGL resources."""
-        self.delete()
 
     def _draw_lines_core_profile(self):
         """Draw a wireframe model using only modern core profile features.
