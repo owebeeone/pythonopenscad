@@ -7,12 +7,13 @@ import manifold3d as m3d
 from .m3dapi import manifold_to_stl
 from .components import model_ontology
 from .materials import export_regions
+from .measurement import measure, measure_regions
 
 
 def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, scad=None,
                      width=800, height=600, axes=True, template=None,
                      filament_by_material=None, match_colors=False, slicer_references=False, session=None,
-                     stl_references=()):
+                     stl_references=(), measurements=None):
     """Write selected outputs and return the paths written, keyed by argument name.
 
     SCAD alone needs no mesh. STL combines printable solids, 3MF preserves
@@ -20,10 +21,14 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, sc
     models skip both printable formats and leave their destinations untouched.
     For previews, stl_references names nonprintable regions to append as
     separate shells. STL cannot mark these shells as nonprintable.
+    ``measurements`` names a JSON file for the bounds, volume and piece count of
+    the printable solids and of each material. See ``Measurement``. On its own,
+    or with ``scad``, it also accepts 2D shapes.
     To write related models faster, render them through one ``RenderSession``.
     """
     paths = {key: Path(value) for key, value in
-             (("scad", scad), ("stl", stl), ("three_mf", three_mf), ("glb", glb), ("png", png))
+             (("scad", scad), ("stl", stl), ("three_mf", three_mf), ("glb", glb), ("png", png),
+              ("measurements", measurements))
              if value is not None}
     if not paths:
         raise ValueError("Specify at least one output path")
@@ -34,6 +39,10 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, sc
     if scad is not None:
         model.write(paths["scad"])
     if paths.keys() == {"scad"}:
+        return paths
+    if paths.keys() <= {"scad", "measurements"}:
+        # Unlike the mesh formats, this also covers 2D shapes.
+        measure(model, session=session).write_json(paths["measurements"])
         return paths
 
     regions = list(export_regions(model) if session is None else session.export_regions(model))
@@ -67,6 +76,8 @@ def generate_resources(model, *, png=None, stl=None, three_mf=None, glb=None, sc
                           ontology=model_ontology(model))
     if "png" in paths:
         _write_png(regions, paths["png"], width, height, axes)
+    if "measurements" in paths:
+        measure_regions(regions).write_json(paths["measurements"])
     return paths
 
 

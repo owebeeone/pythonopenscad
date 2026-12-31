@@ -1,10 +1,12 @@
-"""PythonOpenScad is a thin layer API for generating OpenSCAD scripts.
+"""Shapes, transforms and operations for building solid models in Python.
 
-PythonOpenScad aims to remain a minimal layer for generating OpenScad scripts while providing:
+Models render directly to STL, 3MF, GLB and PNG files with
+``pythonopenscad.generate_resources``. They can also be saved as OpenSCAD source.
+See ``help(pythonopenscad)`` for an introduction. This module provides:
 * Type checking and conversion of arguments with accurate error messages
-* Support for both OpenPyScad and SolidPython style APIs
-* Comprehensive documentation with links to OpenSCAD reference docs
-* Module functionality for reducing code duplication
+* Names in the style of OpenSCAD and SolidPython, such as ``cube`` for ``Cube``
+* Documentation with links to the OpenSCAD reference
+* Modules, which reduce duplication in OpenSCAD source
 
 The primary client for PythonOpenScad is anchorSCAD, which provides higher-level 
 functionality for building complex models.
@@ -36,17 +38,23 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """
 
 import copy
+import inspect
 from functools import wraps
 from numbers import Integral
+from pathlib import Path
 import sys
 from dataclasses import dataclass, field
 from collections import defaultdict
-from typing import List, Tuple
+from collections.abc import Sequence
+from functools import reduce
+from operator import or_
+from typing import List, Literal, Tuple
+from pythonopenscad.path import OffsetBoundary, Path as AnalyticPath, PathFactory
 from pythonopenscad._analytic_extrude import (
     is_path_factory, linear_sweep, path_profile, rotate_sweep, scad_mesh,
 )
 from pythonopenscad._extrusion_profile import (
-    _DefaultExtent, extrusion_extent, open_profile, positive_sampling_limit, positive_subdivisions,
+    ExtrusionProfile, _DefaultExtent, extrusion_extent, open_profile, positive_sampling_limit, positive_subdivisions,
     resolve_extent,
 )
 from pythonopenscad._factory_extrude import factory_extent, factory_sweep
@@ -62,6 +70,10 @@ from pythonopenscad.modifier import (
 
 class ConversionException(PoscBaseException):
     """Exception for conversion errors."""
+
+
+class ShapeNotAllowed(ConversionException, TypeError):
+    """A shape was passed to a constructor, which takes only settings."""
 
 
 class TooManyParameters(PoscBaseException):
@@ -206,7 +218,11 @@ class Arg(object):
         return field(**kwds)
 
     def annotation(self):
-        return (self.name, self.typ)
+        """Returns the name and the Python type that callers should provide."""
+        typ = _python_type(self.typ)
+        if self.default_value is None and not self.required:
+            typ = typ | None
+        return (self.name, typ)
 
     def default_value_str(self):
         """Returns the default value as a string otherwise '' if no default provided."""
@@ -272,6 +288,21 @@ class _ConverterWrapper:
         return self.func.__name__
 
 
+def _python_type(converter):
+    """The type to show for a converter in signatures and help."""
+    function = getattr(converter, 'func', converter)
+    return getattr(function, 'python_type', None) or _PYTHON_TYPES.get(function, converter)
+
+
+_PYTHON_TYPES = {
+    extrusion_extent: float,
+    path_profile: AnalyticPath | OffsetBoundary | PathFactory,
+    open_profile: ExtrusionProfile,
+    positive_subdivisions: int,
+    positive_sampling_limit: float,
+}
+
+
 def _as_converter(arg=None):
     if isinstance(arg, str):
 
@@ -319,6 +350,7 @@ def list_of(typ, len_min_max=(3, 3), fill_to_min=None):
                 converted_value.append(fill_converted)
         return converted_value
 
+    list_converter.func.python_type = Sequence[_python_type(typ)]
     return list_converter
 
 
@@ -344,6 +376,7 @@ def one_of(typ, *args):
                 continue
         raise ConversionException("The value %r can't convert using %s" % (value, description))
 
+    one_of_converter.func.python_type = reduce(or_, map(_python_type, largs))
     return one_of_converter
 
 
@@ -416,6 +449,9 @@ def int_strict(value):
     return int(value)
 
 
+_PYTHON_TYPES.update({bool_strict.func: bool, str_strict.func: str, int_strict.func: int})
+
+
 def of_set(*args):
     """Returns a converter function that will throw if the the value to be converted is not
     one of args:
@@ -433,6 +469,7 @@ def of_set(*args):
             raise InvalidValue('%r is not allowed with %s.' % (value, description))
         return value
 
+    of_set_converter.func.python_type = Literal[tuple(sorted(args))]
     return of_set_converter
 
 
@@ -753,6 +790,24 @@ class CodeDumperForPython(CodeDumper):
         return ('', '.add_modifier(*%s)' % s)
 
 
+_RESOURCE_ARGS = {'.stl': 'stl', '.3mf': 'three_mf', '.glb': 'glb', '.png': 'png'}
+
+
+def _check_scad_filename(filename):
+    path = Path(filename)
+    suffix = path.suffix.lower()
+    if suffix == '.scad':
+        return
+    message = f'write() only saves OpenSCAD source, so {path.name!r} must end in ".scad".'
+    if suffix in _RESOURCE_ARGS:
+        message += (f' Use generate_resources(model, {_RESOURCE_ARGS[suffix]}={path.name!r}) instead.'
+                    ' See help(pythonopenscad.generate_resources).')
+    else:
+        message += (' For STL, 3MF, GLB or PNG files see help(pythonopenscad.generate_resources).'
+                    ' dump() and dumps() write the source elsewhere.')
+    raise ValueError(message)
+
+
 class PoscBase(PoscRendererBase):
     DUMP_CONTAINER = True
     DUMP_MODULE = False
@@ -914,10 +969,17 @@ class PoscBase(PoscRendererBase):
         self.dump_with_code_dumper(CodeDumper(writer=FileWriter(fp)), _fn, _fa, _fs).writer.finish()
 
     def write(self, filename, encoding='utf-8', _fn: int = None, _fa: float = None, _fs: float = None):
-        """Writes the OpenScad script to the given file name.
+        """Writes the OpenSCAD source to the given file name.
+
+        Use ``generate_resources`` for STL, 3MF, GLB and PNG files, and ``dump``
+        or ``dumps`` to send the source anywhere else.
+
         Args:
-            filename: The filename to create.
+            filename: The filename to create. It must end in ".scad".
+        Raises:
+            ValueError: The filename has another extension.
         """
+        _check_scad_filename(filename)
         with open(filename, 'w', encoding=encoding) as fp:
             self.dump(fp, _fn, _fa, _fs)
             
@@ -937,6 +999,12 @@ class PoscBase(PoscRendererBase):
             
     def renderObj(self, renderer: M3dRenderer) -> RenderContext:
         assert False, "Not implemented"
+
+    def measure(self):
+        """Evaluates this 2D or 3D model and returns its ``Measurement``: its
+        bounds, size, center, volume or area, and number of separate pieces."""
+        from pythonopenscad.measurement import measure
+        return measure(self)
 
     def module(self, name):
         """Returns a variable that references this object."""
@@ -1018,6 +1086,51 @@ class PoscBase(PoscRendererBase):
 
 
 # A decorator for PoscBase classes.
+def _is_shape(value):
+    if isinstance(value, (list, tuple)):
+        value = value[0] if value else None
+    return isinstance(value, PoscBase)
+
+
+def _shape_not_allowed(node, args, kwds):
+    """Explain where shapes belong, using the settings that were provided."""
+    name = type(node).__name__
+    # Provenance is recorded automatically, not a setting for authors.
+    parameters = [p for p in inspect.signature(type(node)).parameters.values() if p.name != 'provenance']
+    settings = [p.name if p.default is p.empty else f'{p.name}={p.default!r}' for p in parameters]
+    takes = f'Its settings are: {", ".join(settings)}.' if settings else 'It has no settings.'
+    if not node.can_have_children():
+        return ShapeNotAllowed(f'{name}(...) cannot contain other shapes. {takes}')
+
+    def text(value):
+        value = repr(value)
+        return value if len(value) <= 40 else '...'
+
+    positional = [v for v in args if not _is_shape(v)]
+    given = {k: v for k, v in kwds.items() if not _is_shape(v) and k != 'provenance'}
+    known = {p.name for p in parameters[:len(positional)]} | given.keys()
+    call = [text(v) for v in positional] + [f'{k}={text(v)}' for k, v in given.items()]
+    call += [f'{p.name}=...' for p in parameters if p.default is p.empty and p.name not in known]
+    shapes = [v for v in (*args, *kwds.values()) if _is_shape(v)]
+    if any(isinstance(v, (list, tuple)) for v in shapes):
+        shapes = '*shapes'
+    else:
+        shapes = 'shape' if len(shapes) == 1 else ', '.join(f'shape{i + 1}' for i in range(len(shapes)))
+    return ShapeNotAllowed(f'{name}(...) takes settings, not shapes. Pass shapes in a second call: '
+                           f'{name}({", ".join(call)})({shapes}). {takes}')
+
+
+def _reject_shapes(initialize):
+    """Check for shapes before Python or a converter reports a less helpful error."""
+    @wraps(initialize)
+    def checked(self, *args, **kwds):
+        if any(map(_is_shape, args)) or any(map(_is_shape, kwds.values())):
+            raise _shape_not_allowed(self, args, kwds)
+        initialize(self, *args, **kwds)
+
+    return checked
+
+
 def apply_posc_attributes(clazz):
     """Decorator that applies an equivalent constructor with it's own generated
     docstring. Also adds some SolidPython script compatibility class by providing an alias
@@ -1039,6 +1152,7 @@ def apply_posc_attributes(clazz):
     for arg in args:
         setattr(clazz, arg.name, arg.to_dataclass_field())
     dataclass(repr=False)(clazz)
+    clazz.__init__ = _reject_shapes(clazz.__init__)
 
     clazz.__init__.__doc__ = clazz.OSC_API_SPEC.generate_init_doc()
     strs = []
@@ -1093,6 +1207,10 @@ class PoscParentBase(PoscBase):
         """
         # Don't add nodes that are not PoscBase nodes and collect modules.
         for child in children:
+            if isinstance(child, (list, tuple)) and _is_shape(child):
+                raise AttemptingToAddNonPoscBaseNode(
+                    f'Pass shapes separately, not in a {type(child).__name__}. For a list named shapes, '
+                    f'put a star before it, as in {type(self).__name__}(...)(*shapes).')
             if child is None or not hasattr(child, 'OSC_API_SPEC'):
                 raise AttemptingToAddNonPoscBaseNode(
                     'Cannot append object %r as child node' % child
@@ -1637,7 +1755,17 @@ class _PathExtrusion(PoscParentBase):
 @_path_authoring
 @apply_posc_transformation_attributes
 class Linear_Extrude(_PathExtrusion):
-    """Creates an 3D object with a linear extrusion of a 2D shape."""
+    """Creates a 3D object with a linear extrusion of a 2D shape.
+
+    Settings go in the first call and the 2D shape in the second::
+
+        Linear_Extrude(height=5)(Square([20, 10]))
+
+    To keep curves exact, give an analytic outline as ``path=`` instead of a
+    shape. See ``help(pythonopenscad.path)``::
+
+        Linear_Extrude(height=5, path=outline)
+    """
 
     _extent_name = 'height'
 
@@ -1714,7 +1842,15 @@ class Linear_Extrude(_PathExtrusion):
 @_path_authoring
 @apply_posc_transformation_attributes
 class Rotate_Extrude(_PathExtrusion):
-    """Creates an 3D object with a rotating extrusion of a 2D shape."""
+    """Creates a 3D object by turning a 2D shape around the z axis.
+
+    The shape's x becomes the distance from the axis, and its y the height::
+
+        Rotate_Extrude()(Square([2, 10]).translate([8, 0]))
+
+    To keep curves exact, give an analytic outline as ``path=`` instead of a
+    shape. See ``help(pythonopenscad.path)``.
+    """
 
     _extent_name = 'angle'
 

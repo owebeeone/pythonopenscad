@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Add `model.measure()`, which returns the bounds, size, center, volume or area
+  and number of separate pieces of a 2D or 3D model, with the same for each
+  named material and nonprinting reference. `RenderSession.measure()` shares
+  cached shapes.
+- Add `generate_resources(..., measurements="part.json")` to save the
+  measurements of the same geometry as the exported files.
+- **Changed:** `write()` now requires a filename ending in `.scad`. It always wrote
+  OpenSCAD source, even to a name like `part.stl`. The error names the
+  `generate_resources` argument to use. `dump()` and `dumps()` are unchanged.
+  AnchorSCAD output name formats for OpenSCAD files must end in `.scad` too.
+- Explain where shapes belong when one is passed as a setting, as in
+  `Difference(a, b)` or `Color("red", part)`, or when a list is passed as a shape.
+- Add an introduction to `help(pythonopenscad)`, path examples to
+  `help(pythonopenscad.path)`, and ordinary Python types to signatures.
+- Store part names in 3MF files, as in GLB. This requires the `anchorscad-3mf`
+  release that adds `Region.part`.
+
 ## 3.0.4
 
 - Preserve mixed 3MF display colours on solids and references without

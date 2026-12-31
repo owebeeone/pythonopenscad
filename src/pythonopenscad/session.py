@@ -58,6 +58,12 @@ class RenderSession:
         from pythonopenscad.materials import export_regions
         return export_regions(model, session=self)
 
+    def measure(self, model):
+        """Measure a 2D or 3D model, like ``model.measure()``."""
+        self._check_open()
+        from pythonopenscad.measurement import measure
+        return measure(model, session=self)
+
     def generate_resources(self, model, **outputs):
         """Write files. See ``pythonopenscad.generate_resources`` for the outputs."""
         from pythonopenscad.resources import generate_resources

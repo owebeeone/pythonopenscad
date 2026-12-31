@@ -350,3 +350,15 @@ def test_part_is_independent_of_material_and_component(tmp_path):
     nodes = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])["nodes"]
     assert [n["extras"]["part"] for n in nodes if "mesh" in n] == ["left", "right"]
     assert any(n.get("extras", {}).get("component") == C1.id for n in nodes)
+
+
+def test_part_names_in_3mf(tmp_path):
+    def piece(x, material, part, physical=True):
+        return p.Cube(1).translate([x, 0, 0]).setDescriptor(Material(material, physical, part=part))
+
+    model = p.LazyUnion()(piece(0, 'shell', 'base'), piece(2, 'seal', 'base'), piece(4, 'shell', 'lid'),
+                          piece(6, 'shell', None), piece(8, 'guide', 'lid', False))
+    write_3mf(model, tmp_path / 'a.3mf')
+    objects = [o for o in read_model(tmp_path / 'a.3mf').resources.objects if o.mesh]
+    assert [(o.name, o.part) for o in objects] == [
+        ('shell', 'base'), ('seal', 'base'), ('shell', 'lid'), ('shell', None), ('guide', 'lid')]

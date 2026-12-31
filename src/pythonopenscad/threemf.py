@@ -9,7 +9,7 @@ from .m3dapi import DEFAULT_RGBA
 _DEFAULT_RGB = np.rint(255 * np.asarray(DEFAULT_RGBA[:3])).astype(np.uint8)
 
 
-def _region(mesh, name, component=None, *, reference=False):
+def _region(mesh, name, component=None, *, part=None, reference=False):
     # Rejoin vertices split by Manifold for per-face properties.
     ids = np.arange(len(mesh.vert_properties))
     keep = np.ones(len(ids), dtype=bool)
@@ -29,7 +29,7 @@ def _region(mesh, name, component=None, *, reference=False):
         if not uniform or ((reference or not name) and not np.array_equal(rgb[0], _DEFAULT_RGB)):
             corners = rgb[mesh.tri_verts]
     return threemf.Region(mesh.vert_properties[keep, :3], ids[mesh.tri_verts], name, color,
-                          component=component.id if component else None, corner_colors=corners)
+                          component=component.id if component else None, corner_colors=corners, part=part)
 
 
 def write_3mf(model, filename, *, template=None, filament_by_material=None, match_colors=False,
@@ -55,7 +55,8 @@ def write_3mf_regions(rendered, filename, *, name="Model", template=None, filame
     regions, colors = [], {}
     for item in rendered:
         material, physical, solid = item
-        region = _region(solid.to_mesh64(), material, getattr(item, "component", None), reference=not physical)
+        region = _region(solid.to_mesh64(), material, getattr(item, "component", None),
+                         part=getattr(item, "part", None), reference=not physical)
         if physical:
             colors.setdefault(material, set()).add(region.color)
         regions.append(region if physical else replace(region, printable=False))

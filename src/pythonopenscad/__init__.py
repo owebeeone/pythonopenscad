@@ -1,3 +1,37 @@
+"""Build solid models in Python, and write STL, 3MF, GLB, PNG and OpenSCAD files.
+
+Guides and examples: https://owebeeone.github.io/pythonopenscad/
+
+A plate with a hole, written for printing and measured::
+
+    from pythonopenscad import Cube, Cylinder, generate_resources
+
+    plate = Cube([40, 20, 4]) - Cylinder(h=6, r=3, _fn=64).translate([20, 10, -1])
+    generate_resources(plate, stl="plate.stl", png="plate.png")
+    print(plate.measure())
+
+Rules worth knowing:
+
+* Lengths are in millimetres and angles in degrees. Z is up.
+* Settings go in the first call and shapes in the second, as in
+  ``Color("red")(part)`` and ``Difference()(body, hole)``. For a list of
+  shapes, use ``Union()(*shapes)``.
+* ``a + b`` joins shapes, ``a - b`` cuts, and ``a * b`` keeps the overlap.
+* Methods such as ``translate``, ``rotate`` and ``color`` return a new shape, and
+  apply in the order written.
+* A cut should pass a little beyond the surface that it opens, like the
+  cylinder above. Parts to be fused should overlap.
+* ``_fn`` sets the number of segments in a full circle.
+* ``generate_resources`` writes every file format. ``measure()`` reports bounds,
+  size, volume and separate pieces, which is a quick way to check a model.
+* For several materials in one file, give each region a
+  ``pythonopenscad.materials.Material`` with ``setDescriptor``, and hold the
+  regions in a ``LazyUnion``. Regions should touch, not overlap.
+* For exact curves, use ``Linear_Extrude(path=...)`` with an outline from
+  ``pythonopenscad.path``.
+
+OpenSCAD is needed only to open the ``.scad`` files.
+"""
 from . import path
 from ._extrusion_profile import ExtrusionProfile
 from .base import (
@@ -134,6 +168,7 @@ except ImportError:
     HAS_VIEWER = False
 
 from .components import Component, Ontology
+from .measurement import Measurement
 from .resources import generate_resources
 from .session import RenderSession
 
@@ -142,6 +177,7 @@ __all__ = [
     "generate_resources",
     "Component",
     "Ontology",
+    "Measurement",
     "RenderSession",
     "Arg",
     "BACKGROUND",
