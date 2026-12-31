@@ -16,6 +16,8 @@
   `Difference(a, b)` or `Color("red", part)`, or when a list is passed as a shape.
 - Add an introduction to `help(pythonopenscad)`, path examples to
   `help(pythonopenscad.path)`, and ordinary Python types to signatures.
+- Add 17 realistic example parts in `pythonopenscad.examples.parts`, and include
+  the import and path examples in the package.
 - Store part names in 3MF files, as in GLB. This requires the `anchorscad-3mf`
   release that adds `Region.part`.
 

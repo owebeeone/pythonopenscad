@@ -14,20 +14,20 @@ from pythonopenscad import Circle
 MODEL = Circle(d=10, _fn=64)
 ```
     
-### OpenSCAD Code:
-```js
-circle(d=10.0, $fn=64);
+### Image:
+![Circle](circle_example.png)
 
-```
-    
 ### How to run this example in a viewer:
 ```bash
 python -m pythonopenscad.examples.gists_2d.circle_example --view
 ```
 
-### Image:
-![Circle](circle_example.png)
-     
+### Equivalent OpenSCAD Code:
+```js
+circle(d=10.0, $fn=64);
+
+```
+
 ## Square
     
 ### Python Code:
@@ -37,20 +37,20 @@ from pythonopenscad import Square
 MODEL = Square(size=[15, 10], center=True)
 ```
     
-### OpenSCAD Code:
-```js
-square(size=[15.0, 10.0], center=true);
+### Image:
+![Square](square_example.png)
 
-```
-    
 ### How to run this example in a viewer:
 ```bash
 python -m pythonopenscad.examples.gists_2d.square_example --view
 ```
 
-### Image:
-![Square](square_example.png)
-     
+### Equivalent OpenSCAD Code:
+```js
+square(size=[15.0, 10.0], center=true);
+
+```
+
 ## Polygon
     
 ### Python Code:
@@ -60,20 +60,20 @@ from pythonopenscad import Polygon
 MODEL = Polygon(points=[[0,0], [0,10], [10,10]])
 ```
     
-### OpenSCAD Code:
-```js
-polygon(points=[[0.0, 0.0], [0.0, 10.0], [10.0, 10.0]]);
+### Image:
+![Polygon](polygon_example.png)
 
-```
-    
 ### How to run this example in a viewer:
 ```bash
 python -m pythonopenscad.examples.gists_2d.polygon_example --view
 ```
 
-### Image:
-![Polygon](polygon_example.png)
-     
+### Equivalent OpenSCAD Code:
+```js
+polygon(points=[[0.0, 0.0], [0.0, 10.0], [10.0, 10.0]]);
+
+```
+
 ## Text
     
 ### Python Code:
@@ -83,17 +83,17 @@ from pythonopenscad import Text
 MODEL = Text(text="POSC", size=10, font="Liberation Sans:style=Bold", halign="center")
 ```
     
-### OpenSCAD Code:
-```js
-text(text="POSC", size=10.0, font="Liberation Sans:style=Bold", halign="center");
+### Image:
+![Text](text_example.png)
 
-```
-    
 ### How to run this example in a viewer:
 ```bash
 python -m pythonopenscad.examples.gists_2d.text_example --view
 ```
 
-### Image:
-![Text](text_example.png)
-     
+### Equivalent OpenSCAD Code:
+```js
+text(text="POSC", size=10.0, font="Liberation Sans:style=Bold", halign="center");
+
+```
+

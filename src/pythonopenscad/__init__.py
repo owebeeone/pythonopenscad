@@ -30,6 +30,8 @@ Rules worth knowing:
 * For exact curves, use ``Linear_Extrude(path=...)`` with an outline from
   ``pythonopenscad.path``.
 
+For complete parts to copy from, see ``help(pythonopenscad.examples.parts)``.
+
 OpenSCAD is needed only to open the ``.scad`` files.
 """
 from . import path

@@ -3,16 +3,10 @@ text_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Text` model to
-generate the following OpenSCAD code:
-
-```openscad
-text(text="POSC", size=10.0, font="Liberation Sans:style=Bold", halign="center");
-
-```
+A minimal example of `Text`.
 
 Creates a 2D shape from a text string with a given font. A 2D shape consisting of
-an outline for each glyph in the string.
+    an outline for each glyph in the string.
 
 Converts to an OpenScad "text" primitive.
 See OpenScad `text docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Text#>` for more information.
@@ -35,13 +29,19 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_2d.text_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_2d.text_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_2d.text_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_2d.text_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+text(text="POSC", size=10.0, font="Liberation Sans:style=Bold", halign="center");
+
+```
 """
 
 # 1. Import the necessary components from the library.

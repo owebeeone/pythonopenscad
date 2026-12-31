@@ -3,15 +3,7 @@ translate_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Translate` model to
-generate the following OpenSCAD code:
-
-```openscad
-translate(v=[10.0, -10.0, 5.0]) {
-  cube(size=5.0, center=true);
-}
-
-```
+A minimal example of `Translate`.
 
 Translate child nodes.
 
@@ -25,13 +17,21 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_transforms.translate_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_transforms.translate_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_transforms.translate_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_transforms.translate_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+translate(v=[10.0, -10.0, 5.0]) {
+  cube(size=5.0, center=true);
+}
+
+```
 """
 
 # 1. Import the necessary components from the library.

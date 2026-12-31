@@ -5,6 +5,27 @@ Note: This file was automatically generated.
 
 This shows how to use the debug (#) and background (%) modifiers. This will highlight the sphere in the viewer and make it the background.
 
+Unifies a set of 3D objects into a single object by performing a union of all the space
+    contained by all the shapes.
+
+Converts to an OpenScad "union" primitive.
+See OpenScad `union docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/CSG_Modelling#union>` for more information.
+No arguments allowed.
+---
+How to run this example:
+
+- To view in the interactive viewer:
+  python -m pythonopenscad.examples.gists_other.modifier_combinations_example --view
+
+- To generate a .stl file:
+  python -m pythonopenscad.examples.gists_other.modifier_combinations_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_other.modifier_combinations_example --no-view --scad
+---
+
+The equivalent OpenSCAD code:
+
 ```openscad
 union() {
   color(c="limegreen") {
@@ -16,26 +37,6 @@ union() {
 }
 
 ```
-
-Unifies a set of 3D objects into a single object by performing a union of all the space
-contained by all the shapes.
-
-Converts to an OpenScad "union" primitive.
-See OpenScad `union docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/CSG_Modelling#union>` for more information.
-No arguments allowed.
----
-How to run this example:
-
-- To view in the interactive viewer:
-  python -m pythonopenscad.examples.gists_other.modifier_combinations_example --view
-
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_other.modifier_combinations_example --no-view --scad
-
-- To generate a .stl file:
-  python -m pythonopenscad.examples.gists_other.modifier_combinations_example --stl --no-view --no-scad
----
-
 """
 
 # 1. Import the necessary components from the library.

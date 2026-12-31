@@ -76,11 +76,15 @@ class Measurement:
                                   encoding="utf-8")
 
     def __str__(self):
-        amount = (f"volume {self.volume:.6g} mm³" if self.dimensions == 3
-                  else f"area {self.area:.6g} mm²")
+        def number(value):
+            # Hide rounding noise, such as -2.7e-16.
+            return f"{round(value, 6) + 0.0:.6g}"
+
+        amount = (f"volume {number(self.volume)} mm^3" if self.dimensions == 3
+                  else f"area {number(self.area)} mm^2")
         if self.min is None:
             return f"empty, {amount}, pieces 0"
-        spans = "  ".join(f"{axis} {a + 0.0:.6g}..{b + 0.0:.6g}"
+        spans = "  ".join(f"{axis} {number(a)}..{number(b)}"
                           for axis, a, b in zip("xyz", self.min, self.max))
         return f"{spans}  {amount}  pieces {self.pieces}"
 

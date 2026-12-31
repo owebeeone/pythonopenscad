@@ -3,20 +3,7 @@ projection_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Projection` model to
-generate the following OpenSCAD code:
-
-```openscad
-projection(cut=true) {
-  union() {
-    cube(size=7.0);
-    translate(v=[0.0, 0.0, 2.5]) {
-      sphere(r=5.0);
-    }
-  }
-}
-
-```
+A minimal example of `Projection`.
 
 Project a 3D object into a 2D surface.
 
@@ -30,13 +17,26 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_transforms.projection_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_transforms.projection_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_transforms.projection_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_transforms.projection_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+projection(cut=true) {
+  union() {
+    cube(size=7.0);
+    translate(v=[0.0, 0.0, 2.5]) {
+      sphere(r=5.0);
+    }
+  }
+}
+
+```
 """
 
 # 1. Import the necessary components from the library.

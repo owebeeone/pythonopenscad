@@ -17,8 +17,7 @@ from pythonopenscad.viewer.viewer import Viewer
 # --- Templates for the generated gist files ---
 
 GIST_TEMPLATE_EXPLANATION = '''\
-This script demonstrates the creation of a `{class_name}` model to
-generate the following OpenSCAD code:\
+A minimal example of `{class_name}`.\
 '''
 
 # This template is based on the clean, minimal example structure.
@@ -31,10 +30,6 @@ Note: This file was automatically generated.
 
 {explain_text}
 
-```openscad
-{code_expression}
-```
-
 {class_pydoc}
 {init_pydoc}
 ---
@@ -43,13 +38,18 @@ How to run this example:
 - To view in the interactive viewer:
   python -m {module_path} --view
 
-- To generate a .scad file (the default action for this script):
-  python -m {module_path} --no-view --scad
-
 - To generate a .stl file:
   python -m {module_path} --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m {module_path} --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+{code_expression}
+```
 """
 
 # 1. Import the necessary components from the library.
@@ -78,19 +78,19 @@ from pythonopenscad import {posc_imports}
 {code}
 ```
     
-### OpenSCAD Code:
-```js
-{code_expression}
-```
-    
+### Image:
+![{title}]({image_path})
+
 ### How to run this example in a viewer:
 ```bash
 python -m {module_path} --view
 ```
 
-### Image:
-![{title}]({image_path})
-     
+### Equivalent OpenSCAD Code:
+```js
+{code_expression}
+```
+
 """
 
 @dataclass
@@ -241,7 +241,7 @@ class GistSpec:
         # Populate the template
         content = GIST_TEMPLATE.format(
             **self.params_dict
-        ).strip()
+        ).strip() + "\n"
         
         # Write the generated content to the file
         with open(self.file_path, "w") as f:

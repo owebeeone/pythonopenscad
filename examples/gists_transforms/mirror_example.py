@@ -3,8 +3,28 @@ mirror_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Mirror` model to
-generate the following OpenSCAD code:
+A minimal example of `Mirror`.
+
+Mirrors across a plane defined by the normal v.
+
+Converts to an OpenScad "mirror" primitive.
+See OpenScad `mirror docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Transformations#mirror>` for more information.
+Args:
+    v: The normal of the plane to be mirrored.
+---
+How to run this example:
+
+- To view in the interactive viewer:
+  python -m pythonopenscad.examples.gists_transforms.mirror_example --view
+
+- To generate a .stl file:
+  python -m pythonopenscad.examples.gists_transforms.mirror_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_transforms.mirror_example --no-view --scad
+---
+
+The equivalent OpenSCAD code:
 
 ```openscad
 union() {
@@ -24,26 +44,6 @@ union() {
 }
 
 ```
-
-Mirrors across a plane defined by the normal v.
-
-Converts to an OpenScad "mirror" primitive.
-See OpenScad `mirror docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Transformations#mirror>` for more information.
-Args:
-    v: The normal of the plane to be mirrored.
----
-How to run this example:
-
-- To view in the interactive viewer:
-  python -m pythonopenscad.examples.gists_transforms.mirror_example --view
-
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_transforms.mirror_example --no-view --scad
-
-- To generate a .stl file:
-  python -m pythonopenscad.examples.gists_transforms.mirror_example --stl --no-view --no-scad
----
-
 """
 
 # 1. Import the necessary components from the library.

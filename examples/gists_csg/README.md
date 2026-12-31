@@ -14,7 +14,15 @@ MODEL = Union()(
 )
 ```
     
-### OpenSCAD Code:
+### Image:
+![Union](union_functional.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.union_functional --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 union() {
   color(c="red") {
@@ -28,15 +36,7 @@ union() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.union_functional --view
-```
 
-### Image:
-![Union](union_functional.png)
-     
 ## Union
     
 ### Python Code:
@@ -46,7 +46,15 @@ from pythonopenscad import Color, Cube, Sphere, Translate
 MODEL = Color('red')(Cube(10)) + Color('blue')(Translate([5,5,5])(Sphere(r=7)))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Union](union_operator.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.union_operator --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 union() {
   color(c="red") {
@@ -60,15 +68,7 @@ union() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.union_operator --view
-```
 
-### Image:
-![Union](union_operator.png)
-     
 ## Difference
     
 ### Python Code:
@@ -81,7 +81,15 @@ MODEL = Difference()(
 )
 ```
     
-### OpenSCAD Code:
+### Image:
+![Difference](difference_functional.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.difference_functional --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 difference() {
   color(c="red") {
@@ -93,15 +101,7 @@ difference() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.difference_functional --view
-```
 
-### Image:
-![Difference](difference_functional.png)
-     
 ## Difference
     
 ### Python Code:
@@ -111,7 +111,15 @@ from pythonopenscad import Color, Cube, Sphere
 MODEL = Color('red')(Cube(10, center=True)) - Color('blue')(Sphere(r=7))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Difference](difference_operator.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.difference_operator --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 difference() {
   color(c="red") {
@@ -123,15 +131,7 @@ difference() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.difference_operator --view
-```
 
-### Image:
-![Difference](difference_operator.png)
-     
 ## Intersection
     
 ### Python Code:
@@ -144,7 +144,15 @@ MODEL = Intersection()(
 )
 ```
     
-### OpenSCAD Code:
+### Image:
+![Intersection](intersection_functional.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.intersection_functional --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 intersection() {
   color(c="red") {
@@ -156,15 +164,7 @@ intersection() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.intersection_functional --view
-```
 
-### Image:
-![Intersection](intersection_functional.png)
-     
 ## Intersection
     
 ### Python Code:
@@ -174,7 +174,15 @@ from pythonopenscad import Color, Cube, Sphere
 MODEL = Color('red')(Cube(10, center=True)) * Color('blue')(Sphere(r=7))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Intersection](intersection_operator.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.intersection_operator --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 intersection() {
   color(c="red") {
@@ -186,15 +194,7 @@ intersection() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.intersection_operator --view
-```
 
-### Image:
-![Intersection](intersection_operator.png)
-     
 ## Hull
     
 ### Python Code:
@@ -207,7 +207,15 @@ MODEL = Hull()(
 )
 ```
     
-### OpenSCAD Code:
+### Image:
+![Hull](hull_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.hull_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 hull() {
   color(c="red") {
@@ -223,15 +231,7 @@ hull() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.hull_example --view
-```
 
-### Image:
-![Hull](hull_example.png)
-     
 ## Minkowski
     
 ### Python Code:
@@ -241,7 +241,15 @@ from pythonopenscad import Circle, Minkowski, Square
 MODEL = Minkowski()(Square([10, 2]), Circle(r=2))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Minkowski](minkowski_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_csg.minkowski_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 minkowski() {
   square(size=[10.0, 2.0]);
@@ -249,12 +257,4 @@ minkowski() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_csg.minkowski_example --view
-```
 
-### Image:
-![Minkowski](minkowski_example.png)
-     

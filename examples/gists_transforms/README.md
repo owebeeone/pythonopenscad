@@ -11,22 +11,22 @@ from pythonopenscad import Cube, Translate
 MODEL = Translate([10, -10, 5])(Cube(size=5, center=True))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Translate](translate_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.translate_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 translate(v=[10.0, -10.0, 5.0]) {
   cube(size=5.0, center=true);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.translate_example --view
-```
 
-### Image:
-![Translate](translate_example.png)
-     
 ## Rotate
     
 ### Python Code:
@@ -36,22 +36,22 @@ from pythonopenscad import Cube, Rotate
 MODEL = Rotate([45, 45, 0])(Cube(size=[10, 15, 5]))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Rotate](rotate_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.rotate_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 rotate(a=[45.0, 45.0, 0.0]) {
   cube(size=[10.0, 15.0, 5.0]);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.rotate_example --view
-```
 
-### Image:
-![Rotate](rotate_example.png)
-     
 ## Scale
     
 ### Python Code:
@@ -61,22 +61,22 @@ from pythonopenscad import Scale, Sphere
 MODEL = Scale([1.5, 1, 0.5])(Sphere(r=10))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Scale](scale_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.scale_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 scale(v=[1.5, 1.0, 0.5]) {
   sphere(r=10.0);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.scale_example --view
-```
 
-### Image:
-![Scale](scale_example.png)
-     
 ## Resize
     
 ### Python Code:
@@ -86,22 +86,22 @@ from pythonopenscad import Resize, Sphere
 MODEL = Resize(newsize=[30, 10, 5])(Sphere(r=5))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Resize](resize_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.resize_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 resize(newsize=[30.0, 10.0, 5.0]) {
   sphere(r=5.0);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.resize_example --view
-```
 
-### Image:
-![Resize](resize_example.png)
-     
 ## Mirror
     
 ### Python Code:
@@ -112,7 +112,15 @@ MODEL = Mirror([1, 1, 0])(Translate([10, 0, 0])(Color('green')(Cube(size=5)))) \
     + Translate([10, 0, 0])(Color('red')(Cube(size=5))).setMetadataName("not mirrored")
 ```
     
-### OpenSCAD Code:
+### Image:
+![Mirror](mirror_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.mirror_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 union() {
   mirror(v=[1.0, 1.0, 0.0]) {
@@ -131,15 +139,7 @@ union() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.mirror_example --view
-```
 
-### Image:
-![Mirror](mirror_example.png)
-     
 ## Color
     
 ### Python Code:
@@ -149,22 +149,22 @@ from pythonopenscad import Color, Sphere
 MODEL = Color("green")(Sphere(r=10))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Color](color_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.color_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 color(c="green") {
   sphere(r=10.0);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.color_example --view
-```
 
-### Image:
-![Color](color_example.png)
-     
 ## Multmatrix
     
 ### Python Code:
@@ -179,22 +179,22 @@ MODEL = Multmatrix(m=[
 ])(Cube(size=10))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Multmatrix](multmatrix_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.multmatrix_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 multmatrix(m=[[1.0, 0.5, 0.0, 5.0], [0.0, 1.0, 0.5, 10.0], [0.5, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]) {
   cube(size=10.0);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.multmatrix_example --view
-```
 
-### Image:
-![Multmatrix](multmatrix_example.png)
-     
 ## Projection
     
 ### Python Code:
@@ -204,7 +204,15 @@ from pythonopenscad import Cube, Projection, Sphere, Translate
 MODEL = Projection(cut=True)(Cube(7) + Translate([0,0,2.5])(Sphere(r=5)))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Projection](projection_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.projection_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 projection(cut=true) {
   union() {
@@ -216,15 +224,7 @@ projection(cut=true) {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.projection_example --view
-```
 
-### Image:
-![Projection](projection_example.png)
-     
 ## Linear_Extrude
     
 ### Python Code:
@@ -234,22 +234,22 @@ from pythonopenscad import Linear_Extrude, Square
 MODEL = Linear_Extrude(height=5, center=True, scale=0.5, twist=90)(Square(10))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Linear_Extrude](linear_extrude_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.linear_extrude_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 linear_extrude(height=5.0, center=true, twist=90.0, scale=0.5) {
   square(size=10.0);
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.linear_extrude_example --view
-```
 
-### Image:
-![Linear_Extrude](linear_extrude_example.png)
-     
 ## Rotate_Extrude
     
 ### Python Code:
@@ -259,7 +259,15 @@ from pythonopenscad import Circle, Rotate_Extrude, Translate
 MODEL = Rotate_Extrude(angle=270, _fn=128)(Translate([5,0,0])(Circle(r=2)))
 ```
     
-### OpenSCAD Code:
+### Image:
+![Rotate_Extrude](rotate_extrude_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.rotate_extrude_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 rotate_extrude(angle=270.0, $fn=128) {
   translate(v=[5.0, 0.0, 0.0]) {
@@ -268,15 +276,7 @@ rotate_extrude(angle=270.0, $fn=128) {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.rotate_extrude_example --view
-```
 
-### Image:
-![Rotate_Extrude](rotate_extrude_example.png)
-     
 ## Offset
     
 ### Python Code:
@@ -286,7 +286,15 @@ from pythonopenscad import Offset, Square
 MODEL = Offset(delta=2)(Square(10)) - Square(10)
 ```
     
-### OpenSCAD Code:
+### Image:
+![Offset](offset_example.png)
+
+### How to run this example in a viewer:
+```bash
+python -m pythonopenscad.examples.gists_transforms.offset_example --view
+```
+
+### Equivalent OpenSCAD Code:
 ```js
 difference() {
   offset(delta=2.0, chamfer=false) {
@@ -296,12 +304,4 @@ difference() {
 }
 
 ```
-    
-### How to run this example in a viewer:
-```bash
-python -m pythonopenscad.examples.gists_transforms.offset_example --view
-```
 
-### Image:
-![Offset](offset_example.png)
-     

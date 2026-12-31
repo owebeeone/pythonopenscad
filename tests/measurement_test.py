@@ -10,9 +10,14 @@ def test_solid():
     m = p.Cube([2, 3, 4]).translate([1, 0, -1]).measure()
     assert (m.min, m.max, m.size, m.center) == ((1, 0, -1), (3, 3, 3), (2, 3, 4), (2, 1.5, 1))
     assert m.volume == pytest.approx(24) and m.area is None and m.pieces == 1
-    assert str(m) == "x 1..3  y 0..3  z -1..3  volume 24 mm³  pieces 1"
+    assert str(m) == "x 1..3  y 0..3  z -1..3  volume 24 mm^3  pieces 1"
     with pytest.raises(AttributeError):
         m.volume = 3
+
+
+def test_text_hides_rounding_noise():
+    text = str(p.Cube(2, center=True).rotate([90, 0, 0]).translate([1, 1, 1]).measure())
+    assert text == "x 0..2  y 0..2  z 0..2  volume 8 mm^3  pieces 1"
 
 
 def test_pieces():
@@ -27,13 +32,13 @@ def test_flat_shape():
     assert m.area == pytest.approx(7)
     assert m.to_dict() == {"dimensions": 2, "min": [0, 0], "max": [4, 2], "size": [4, 2],
                            "center": [2, 1], "area": 7, "pieces": 1}
-    assert "area 7 mm²" in str(m)
+    assert "area 7 mm^2" in str(m)
 
 
 def test_empty():
     m = (p.Cube(1) - p.Cube(3, center=True)).measure()
     assert (m.min, m.center, m.size, m.volume, m.pieces) == (None, None, (0, 0, 0), 0, 0)
-    assert str(m) == "empty, volume 0 mm³, pieces 0"
+    assert str(m) == "empty, volume 0 mm^3, pieces 0"
     json.dumps(m.to_dict(), allow_nan=False)
 
 

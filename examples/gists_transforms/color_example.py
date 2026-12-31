@@ -3,19 +3,13 @@ color_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Color` model to
-generate the following OpenSCAD code:
-
-```openscad
-color(c="green") {
-  sphere(r=10.0);
-}
-
-```
+A minimal example of `Color`.
 
 Apply a color (only supported in OpenScad preview mode). Colors can be a 3 vector
-of values [0.0-1.0] for RGB or additionally a 4 vector if alpha is included for an
-RGBA color. Colors can be specified as #RRGGBB and it's variants.
+    of values [0.0-1.0] for RGB or additionally a 4 vector if alpha is included for an
+    RGBA color. OpenSCAD output also accepts #RRGGBB and its variants.
+    The Manifold backend accepts named colors and RGB/RGBA vectors; hexadecimal
+    strings are not currently parsed by that backend.
 
 Converts to an OpenScad "color" primitive.
 See OpenScad `color docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Transformations#color>` for more information.
@@ -28,13 +22,21 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_transforms.color_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_transforms.color_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_transforms.color_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_transforms.color_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+color(c="green") {
+  sphere(r=10.0);
+}
+
+```
 """
 
 # 1. Import the necessary components from the library.

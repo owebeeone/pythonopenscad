@@ -3,17 +3,11 @@ circle_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Circle` model to
-generate the following OpenSCAD code:
-
-```openscad
-circle(d=10.0, $fn=64);
-
-```
+A minimal example of `Circle`.
 
 Creates a 2D circle shape.
-Note that if d is provided it has precedence over r if provided.
-
+    Note that if d is provided it has precedence over r if provided.
+    
 
 Converts to an OpenScad "circle" primitive.
 See OpenScad `circle docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Using_the_2D_Subsystem#circle>` for more information.
@@ -29,13 +23,19 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_2d.circle_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_2d.circle_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_2d.circle_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_2d.circle_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+circle(d=10.0, $fn=64);
+
+```
 """
 
 # 1. Import the necessary components from the library.

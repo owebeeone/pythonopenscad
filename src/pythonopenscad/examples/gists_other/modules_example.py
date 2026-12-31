@@ -9,6 +9,27 @@ Module in pythonopenscad is basically a named union. The generated code is
 split into OpenSCAD modules.
 
 
+An implicit union for the top level node. This allows the top level nodes to be rendered
+    separeately if the model is exported as a 3mf file.
+
+Converts to an OpenScad "lazy_union" primitive.
+See OpenScad `lazy_union docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/CSG_Modelling#lazy_union>` for more information.
+No arguments allowed.
+---
+How to run this example:
+
+- To view in the interactive viewer:
+  python -m pythonopenscad.examples.gists_other.modules_example --view
+
+- To generate a .stl file:
+  python -m pythonopenscad.examples.gists_other.modules_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_other.modules_example --no-view --scad
+---
+
+The equivalent OpenSCAD code:
+
 ```openscad
 // Start: lazy_union
 my_module();
@@ -30,26 +51,6 @@ module my_other_module() {
 } // end module my_other_module
 
 ```
-
-An implicit union for the top level node. This allows the top level nodes to be rendered
-separeately if the model is exported as a 3mf file.
-
-Converts to an OpenScad "lazy_union" primitive.
-See OpenScad `lazy_union docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/CSG_Modelling#lazy_union>` for more information.
-No arguments allowed.
----
-How to run this example:
-
-- To view in the interactive viewer:
-  python -m pythonopenscad.examples.gists_other.modules_example --view
-
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_other.modules_example --no-view --scad
-
-- To generate a .stl file:
-  python -m pythonopenscad.examples.gists_other.modules_example --stl --no-view --no-scad
----
-
 """
 
 # 1. Import the necessary components from the library.

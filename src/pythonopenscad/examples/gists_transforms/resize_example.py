@@ -3,18 +3,10 @@ resize_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Resize` model to
-generate the following OpenSCAD code:
-
-```openscad
-resize(newsize=[30.0, 10.0, 5.0]) {
-  sphere(r=5.0);
-}
-
-```
+A minimal example of `Resize`.
 
 Scales the object so the newsize (x,y,z) parameters given. A zero (0.0) scale is ignored
-and that dimension's scale factor is 1.
+    and that dimension's scale factor is 1.
 
 Converts to an OpenScad "resize" primitive.
 See OpenScad `resize docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Transformations#resize>` for more information.
@@ -27,13 +19,21 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_transforms.resize_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_transforms.resize_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_transforms.resize_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_transforms.resize_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+resize(newsize=[30.0, 10.0, 5.0]) {
+  sphere(r=5.0);
+}
+
+```
 """
 
 # 1. Import the necessary components from the library.

@@ -3,19 +3,13 @@ cylinder_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Cylinder` model to
-generate the following OpenSCAD code:
-
-```openscad
-cylinder(h=20.0, r1=5.0, r2=10.0, center=true, $fn=128);
-
-```
+A minimal example of `Cylinder`.
 
 Creates a cylinder or truncated cone about the z axis. Cone needs r1 and r2 or d1 and d2
-provided with different lengths.
-d1 & d2 have precedence over d which have precedence over r1 and r2 have precedence over r.
-Hence setting r is overridden by any other value.
-
+    provided with different lengths.
+    d1 & d2 have precedence over d which have precedence over r1 and r2 have precedence over r.
+    Hence setting r is overridden by any other value.
+    
 
 Converts to an OpenScad "cylinder" primitive.
 See OpenScad `cylinder docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Primitive_Solids#cylinder>` for more information.
@@ -37,13 +31,19 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_3d.cylinder_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_3d.cylinder_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_3d.cylinder_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_3d.cylinder_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+cylinder(h=20.0, r1=5.0, r2=10.0, center=true, $fn=128);
+
+```
 """
 
 # 1. Import the necessary components from the library.

@@ -3,21 +3,10 @@ offset_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Offset` model to
-generate the following OpenSCAD code:
-
-```openscad
-difference() {
-  offset(delta=2.0, chamfer=false) {
-    square(size=10.0);
-  }
-  square(size=10.0);
-}
-
-```
+A minimal example of `Offset`.
 
 Generates a new polygon with the curve offset by the given amount. Negative values
-can be used to shrink paths while positive values enlarge the path.
+    can be used to shrink paths while positive values enlarge the path.
 
 Converts to an OpenScad "offset" primitive.
 See OpenScad `offset docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Transformations#offset>` for more information.
@@ -34,13 +23,24 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_transforms.offset_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_transforms.offset_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_transforms.offset_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_transforms.offset_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+difference() {
+  offset(delta=2.0, chamfer=false) {
+    square(size=10.0);
+  }
+  square(size=10.0);
+}
+
+```
 """
 
 # 1. Import the necessary components from the library.

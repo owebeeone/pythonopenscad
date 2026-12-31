@@ -2,6 +2,35 @@
 
 This directory contains example scripts demonstrating how to use various features of the PyOpenSCAD library.
 
+## Realistic parts
+
+Each part combines several features, and records its measurements so that you
+can check a change against them. They are installed with the package:
+
+```sh
+python -m pythonopenscad.examples.parts.cable_clip
+```
+
+| Part | Picture |
+| --- | --- |
+| [Cable clip: a snap-in clip that screws to a desk or wall](../src/pythonopenscad/examples/parts/cable_clip.py) | <img src="../assets/parts/cable_clip.png" width="160" alt="cable clip"> |
+| [Honeycomb wall panel, and a hook that plugs into it](../src/pythonopenscad/examples/parts/honeycomb_panel.py) | <img src="../assets/parts/honeycomb_panel.png" width="160" alt="honeycomb panel"> |
+| [Electronics box with a lid that screws on](../src/pythonopenscad/examples/parts/screw_box.py) | <img src="../assets/parts/screw_box.png" width="160" alt="screw box"> |
+| [Flat-pack phone stand: two sides and two braces that slot together](../src/pythonopenscad/examples/parts/phone_stand.py) | <img src="../assets/parts/phone_stand.png" width="160" alt="phone stand"> |
+| [Push-on bottle cap with a ridged grip](../src/pythonopenscad/examples/parts/bottle_cap.py) | <img src="../assets/parts/bottle_cap.png" width="160" alt="bottle cap"> |
+| [Rotating rings: a gyroscope toy that prints already assembled](../src/pythonopenscad/examples/parts/rotating_rings.py) | <img src="../assets/parts/rotating_rings.png" width="160" alt="rotating rings"> |
+| [Spiral planter: a twisted, flared pot with a drain hole](../src/pythonopenscad/examples/parts/spiral_planter.py) | <img src="../assets/parts/spiral_planter.png" width="160" alt="spiral planter"> |
+| [Pipe elbow: a hollow 90 degree bend with straight ends](../src/pythonopenscad/examples/parts/pipe_elbow.py) | <img src="../assets/parts/pipe_elbow.png" width="160" alt="pipe elbow"> |
+| [Pump gasket with exact arcs](../src/pythonopenscad/examples/parts/gasket.py) | <img src="../assets/parts/gasket.png" width="160" alt="gasket"> |
+| [Pen grip whose outline changes along its length](../src/pythonopenscad/examples/parts/pen_grip.py) | <img src="../assets/parts/pen_grip.png" width="160" alt="pen grip"> |
+| [Coaster with a logo engraved from an SVG drawing](../src/pythonopenscad/examples/parts/logo_coaster.py) | <img src="../assets/parts/logo_coaster.png" width="160" alt="logo coaster"> |
+| [Drill jig made to fit an existing part](../src/pythonopenscad/examples/parts/drill_jig.py) | <img src="../assets/parts/drill_jig.png" width="160" alt="drill jig"> |
+| [House number in two colours](../src/pythonopenscad/examples/parts/house_number.py) | <img src="../assets/parts/house_number.png" width="160" alt="house number"> |
+| [Screwdriver handle with a hard core and a soft grip](../src/pythonopenscad/examples/parts/screwdriver_handle.py) | <img src="../assets/parts/screwdriver_handle.png" width="160" alt="screwdriver handle"> |
+| [Warning sign in three colours with a flush surface](../src/pythonopenscad/examples/parts/warning_sign.py) | <img src="../assets/parts/warning_sign.png" width="160" alt="warning sign"> |
+| [Sensor board with labelled components](../src/pythonopenscad/examples/parts/sensor_board.py) | <img src="../assets/parts/sensor_board.png" width="160" alt="sensor board"> |
+| [LED strip with repeated, grouped components](../src/pythonopenscad/examples/parts/led_strip.py) | <img src="../assets/parts/led_strip.png" width="160" alt="led strip"> |
+
 ## Import gists
 
 Run these scripts from the repository root with Python OpenSCAD installed.

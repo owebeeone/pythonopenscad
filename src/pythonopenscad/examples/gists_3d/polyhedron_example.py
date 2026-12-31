@@ -3,16 +3,10 @@ polyhedron_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Polyhedron` model to
-generate the following OpenSCAD code:
-
-```openscad
-polyhedron(points=[[10.0, 10.0, 0.0], [10.0, -10.0, 0.0], [-10.0, -10.0, 0.0], [-10.0, 10.0, 0.0], [0.0, 0.0, 10.0]], faces=[[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [3, 2, 1, 0]], convexity=10);
-
-```
+A minimal example of `Polyhedron`.
 
 Creates an arbitrary polyhedron 3D object.
-Note: triangles is deprecated.
+    Note: triangles is deprecated.
 
 Converts to an OpenScad "polyhedron" primitive.
 See OpenScad `polyhedron docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Primitive_Solids#polyhedron>` for more information.
@@ -27,13 +21,19 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_3d.polyhedron_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_3d.polyhedron_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_3d.polyhedron_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_3d.polyhedron_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+polyhedron(points=[[10.0, 10.0, 0.0], [10.0, -10.0, 0.0], [-10.0, -10.0, 0.0], [-10.0, 10.0, 0.0], [0.0, 0.0, 10.0]], faces=[[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [3, 2, 1, 0]], convexity=10);
+
+```
 """
 
 # 1. Import the necessary components from the library.

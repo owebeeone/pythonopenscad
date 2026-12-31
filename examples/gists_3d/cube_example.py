@@ -3,13 +3,7 @@ cube_example.py: A PythonOpenScad example gist.
 
 Note: This file was automatically generated.
 
-This script demonstrates the creation of a `Cube` model to
-generate the following OpenSCAD code:
-
-```openscad
-cube(size=[10.0, 15.0, 5.0], center=true);
-
-```
+A minimal example of `Cube`.
 
 Creates a cube with it's bottom corner centered at the origin.
 
@@ -24,13 +18,19 @@ How to run this example:
 - To view in the interactive viewer:
   python -m pythonopenscad.examples.gists_3d.cube_example --view
 
-- To generate a .scad file (the default action for this script):
-  python -m pythonopenscad.examples.gists_3d.cube_example --no-view --scad
-
 - To generate a .stl file:
   python -m pythonopenscad.examples.gists_3d.cube_example --stl --no-view --no-scad
+
+- To generate a .scad file (the default action for this script):
+  python -m pythonopenscad.examples.gists_3d.cube_example --no-view --scad
 ---
 
+The equivalent OpenSCAD code:
+
+```openscad
+cube(size=[10.0, 15.0, 5.0], center=true);
+
+```
 """
 
 # 1. Import the necessary components from the library.
