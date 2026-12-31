@@ -1,5 +1,5 @@
 """
-snake_case_style_example.py: A PythonOpenScad example gist.
+snake_case_style_example.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

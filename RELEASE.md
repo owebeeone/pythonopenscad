@@ -2,7 +2,7 @@
 
 ## Verify the bundled geometry releases
 
-Run these checks in the primary Python OpenSCAD checkout on a clean master.
+Run these checks in the primary PythonOpenSCAD checkout on a clean master.
 Gearu and GitHub publication both download the tagged Path and Lofter source
 archives and verify their commit IDs, source hashes and licenses against the
 checked-in copies before building. Ordinary builds use the bundled sources

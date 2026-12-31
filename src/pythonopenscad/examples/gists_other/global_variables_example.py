@@ -1,5 +1,5 @@
 """
-global_variables_example.py: A PythonOpenScad example gist.
+global_variables_example.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

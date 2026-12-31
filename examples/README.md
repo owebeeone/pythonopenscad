@@ -37,7 +37,7 @@ python -m pythonopenscad.examples.parts.cable_clip
 
 ## Import gists
 
-Run these scripts from the repository root with Python OpenSCAD installed.
+Run these scripts from the repository root with PythonOpenSCAD installed.
 Each creates its own inputs and overwrites its named outputs in the current
 directory. Add `--png` to render the preview with a working graphics context.
 Omit the flag for geometry export alone.

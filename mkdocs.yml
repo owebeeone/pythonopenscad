@@ -1,5 +1,5 @@
 # Run python docs/build_site.py first. It stages the pages.
-site_name: Python OpenSCAD
+site_name: PythonOpenSCAD
 site_url: https://owebeeone.github.io/pythonopenscad/
 site_description: Build solid models in Python, and write STL, 3MF, GLB and PNG files.
 repo_url: https://github.com/owebeeone/pythonopenscad

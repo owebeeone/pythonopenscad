@@ -1,4 +1,4 @@
-site_name: Python OpenSCAD paths
+site_name: PythonOpenSCAD paths
 docs_dir: ../../build/reference
 site_dir: ../../build/reference-site
 theme:

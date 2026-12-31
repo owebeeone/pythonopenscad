@@ -1,4 +1,4 @@
-"""Adapt unmerged Python OpenSCAD models for AnchorSCAD 3MF."""
+"""Adapt unmerged PythonOpenSCAD models for AnchorSCAD 3MF."""
 import numpy as np
 
 from anchorscad_lib import threemf

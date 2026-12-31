@@ -1,4 +1,4 @@
-"""AnchorSCAD-style offset profiles through the Python OpenSCAD backend."""
+"""AnchorSCAD-style offset profiles through the PythonOpenSCAD backend."""
 
 import ast
 import math

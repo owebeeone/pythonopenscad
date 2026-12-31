@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.1.0
+## Unreleased
 
 - Add `model.measure()`, which returns the bounds, size, center, volume or area
   and number of separate pieces of a 2D or 3D model, with the same for each

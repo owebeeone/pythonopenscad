@@ -1,4 +1,4 @@
-"""Realistic parts, each combining several features of Python OpenSCAD.
+"""Realistic parts, each combining several features of PythonOpenSCAD.
 
 Every module builds a ``model``. Run one to write its files and print its
 measurements, which its docstring also records::

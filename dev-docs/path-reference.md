@@ -1,6 +1,6 @@
 # From a path in the reference website to the Python that made it
 
-Design proposal for the [Python OpenSCAD reference site](../docs/reference-plan.md).
+Design proposal for the [PythonOpenSCAD reference site](../docs/reference-plan.md).
 This document describes future work. The current change is documentation only.
 The API names below illustrate the contract and are open to review. No package
 release, viewer changes or migration of AnchorSCAD are prerequisites for review.
@@ -30,14 +30,14 @@ that created it and to every documented use without searching the repository.
 
 ## What exists today
 
-- Python OpenSCAD Path identifies a segment by ID and its curve spans.
+- PythonOpenSCAD Path identifies a segment by ID and its curve spans.
   SourceAddress adds a parameter and optional side. A join has two incident
   addresses. These identify geometry. They do not store a Python filename or
   line number. The same ID can occur in unrelated paths or successive layers.
 - AnchorSCAD Core records a trace on each path operation in extrude.py and
   passes it through to svg_renderer.py. It already has the model caller at
   authoring time. Conversion may run much later inside a renderer.
-- Python OpenSCAD has 36 generated gists in the examples groups. Its
+- PythonOpenSCAD has 36 generated gists in the examples groups. Its
   [generator](../src/pythonopenscad/examples/gist_generator.py) and
   [extrusion examples](../docs/site/guides/curves.md) provide the starting material. Direct
   rendering and GLB can carry authored corner normals. Generated polyhedra
@@ -45,7 +45,7 @@ that created it and to every documented use without searching the repository.
 
 ## Capture once at the public boundary
 
-Python OpenSCAD Path should own a shared immutable location value and two
+PythonOpenSCAD Path should own a shared immutable location value and two
 independently usable public operations. Keep recording available to adapters.
 
 | Proposed operation | Contract |
@@ -57,7 +57,7 @@ independently usable public operations. Keep recording available to adapters.
 Illustrative pseudocode for two independent entry points follows.
 
 ```python
-# Direct authoring, inside a public Python OpenSCAD Path operation
+# Direct authoring, inside a public PythonOpenSCAD Path operation
 location = capture_provenance()
 segment = build_segment(...)
 record_provenance(segment, "definition", location)
@@ -74,7 +74,7 @@ explicitly unknown provenance. Internal helpers forward the value. No adapter
 should count intervening frames, scan package names or store a global
 “last caller”. Preserve AnchorSCAD's existing capture and its SVG output.
 
-Apply the same split at the extrusion boundary. Direct Python OpenSCAD records
+Apply the same split at the extrusion boundary. Direct PythonOpenSCAD records
 the user's Linear_Extrude or Rotate_Extrude call. For an AnchorSCAD model,
 record the user's extrusion invocation while it is available and forward that
 location when rendering. A segment trace cannot identify an extrusion use.
@@ -172,7 +172,7 @@ and API pages. Keep source and explanations in the initial HTML.
 6. Export one model to SCAD, STL, 3MF, GLB and PNG. Compare geometry, shading
    and metadata. Open a GLB in [AnchorSCAD Desktop](https://github.com/owebeeone/anchorscad)
    and demonstrate the separate Python builder route. Explain texture and
-   translucency limits. Include the Python OpenSCAD viewer workflow.
+   translucency limits. Include the PythonOpenSCAD viewer workflow.
 
 Generate a concise llms.txt index, a complete llms-full.txt and individual
 Markdown downloads from the same versioned sources. Include the definition
@@ -218,7 +218,7 @@ explains the fit. The static page links to the local listing until a matching
 blob exists on the fetched origin/master, when it can pin GitHub links to that
 commit. The published repository is assumed to be owebeeone/pythonopenscad.
 
-From the repository root, use a Python environment with Python OpenSCAD
+From the repository root, use a Python environment with PythonOpenSCAD
 installed, PNG rendering support, npm and uv. The preview build
 checks the model viewer package digest and copies its license. All browser
 assets are served locally.

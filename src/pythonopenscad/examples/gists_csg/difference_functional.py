@@ -1,5 +1,5 @@
 """
-difference_functional.py: A PythonOpenScad example gist.
+difference_functional.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

@@ -1,8 +1,8 @@
-# Python OpenSCAD
+# PythonOpenSCAD
 
-Build solid models in Python, and write STL, 3MF, GLB and PNG files.
-**[Read the documentation](https://owebeeone.github.io/pythonopenscad/)** for guides,
-examples and the reference.
+PythonOpenSCAD is a Python library for building solid models and writing STL, 3MF, GLB and
+PNG files. **[Read the documentation](https://owebeeone.github.io/pythonopenscad/)** for
+guides, examples and the reference.
 
 ```sh
 pip install pythonopenscad
@@ -29,8 +29,8 @@ x 0..50  y 0..24  z 0..30  volume 11842.2 mm^3  pieces 1
 ```
 
 - **See what it can do** in the
-  [AnchorSCAD Browser](https://owebeeone.github.io/anchorscad-browser/), where Python
-  OpenSCAD rendered every model.
+  [AnchorSCAD Browser](https://owebeeone.github.io/anchorscad-browser/), where
+  PythonOpenSCAD rendered every model.
 - **Start from a working part** with the
   [examples](https://owebeeone.github.io/pythonopenscad/examples/).
 - **Using an AI assistant?** Give it
@@ -43,7 +43,7 @@ and can also write `.scad` source for you to open there.
 ## Related projects
 
 [AnchorSCAD](https://github.com/owebeeone/anchorscad) builds on this library to assemble
-larger models from parts with named anchors. If your project uses Python OpenSCAD, open a
+larger models from parts with named anchors. If your project uses PythonOpenSCAD, open a
 pull request to add it here.
 
 ## Contributing and license

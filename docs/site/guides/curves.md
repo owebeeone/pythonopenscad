@@ -58,7 +58,7 @@ also shows how the outline changes at each sampled layer.
 ### Set up path extrusion
 
 Import curves, addresses and factories from `pythonopenscad.path` so they
-share the backend's types. Python OpenSCAD bundles Path and Lofter, including
+share the backend's types. PythonOpenSCAD bundles Path and Lofter, including
 the SVG and DXF converters. A single installation provides all three. Lofter
 joins rings and caps solids internally.
 
@@ -68,7 +68,7 @@ Pass a `pythonopenscad.path.Path` or a resolved `OffsetBoundary` as the
 keyword-only `path=` input to `Linear_Extrude` or `Rotate_Extrude`. Construct a
 closed profile from curves, or call `Path.offset(distance)` to extrude an
 offset. A path extrusion takes its entire profile from `path=`. To extrude a
-Python OpenSCAD shape, attach it as a child as usual.
+PythonOpenSCAD shape, attach it as a child as usual.
 
 ```python
 from pythonopenscad import Linear_Extrude, Rotate_Extrude
@@ -204,7 +204,7 @@ probe parameters. `boundaries(r)` and `corners(r)` are evaluated for each
 rendered regular section. The context also carries `path_fn`, `path_fa`, and `path_fs` for
 outline sampling, independently of the sweep settings.
 
-Python OpenSCAD bisects intervals when the physical angular step is too
+PythonOpenSCAD bisects intervals when the physical angular step is too
 large or when quarter-point, midpoint, or three-quarter-point probes deviate
 from the placed chord. Shared source parameters provide the probe tracks,
 with outline bounds used as an estimate when no track is shared. Chord

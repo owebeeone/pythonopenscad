@@ -1,5 +1,5 @@
 """
-resize_example.py: A PythonOpenScad example gist.
+resize_example.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

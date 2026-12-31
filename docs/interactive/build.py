@@ -110,7 +110,7 @@ the [factory layer selector](factory.md).
 ## Run the example
 
 Download the [Python file](shared_outline.py) or [SVG](outline.svg).
-Run the script with the development versions of Python OpenSCAD, Path and
+Run the script with the development versions of PythonOpenSCAD, Path and
 Lofter. It writes GLB and SCAD files into the working directory.
 See [how caller locations work](provenance.md).
 
@@ -123,7 +123,7 @@ Download the [reference index](llms.txt) or [complete text of this preview](llms
     for kind in ("profile", "factory"):
         file = SOURCE.with_name(kind + ".py")
         chapters.append(stage_layers(file, OUT, github_source(file)))
-    (OUT / "llms.txt").write_text("# Python OpenSCAD development preview\n\n"
+    (OUT / "llms.txt").write_text("# PythonOpenSCAD development preview\n\n"
         "- [One outline, two sweeps](./)\n- [Caller provenance](./provenance/)\n"
         "- [Profile layers](./profile/)\n- [Factory layers](./factory/)\n"
         "- [Runnable example](./shared_outline.py)\n- [Full text](./llms-full.txt)\n")

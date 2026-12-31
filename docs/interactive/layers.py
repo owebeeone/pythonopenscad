@@ -181,7 +181,7 @@ camera-controls touch-action="pan-y" camera-orbit="35deg 58deg auto" interaction
 
 ## Run the example
 
-[Download the Python script]({file.name}) and run it with Python OpenSCAD,
+[Download the Python script]({file.name}) and run it with PythonOpenSCAD,
 Path and Lofter installed. See [caller provenance](provenance.md) for how the
 highlighted edges map to Python.
 

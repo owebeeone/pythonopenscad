@@ -1,4 +1,4 @@
-# Python OpenSCAD reference website plan
+# PythonOpenSCAD reference website plan
 
 See the [path examples and source provenance plan](../dev-docs/path-reference.md) for the interactive SVG, GLB and downloadable reference design.
 

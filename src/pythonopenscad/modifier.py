@@ -80,7 +80,7 @@ class PoscModifiers(PoscMetadataBase):
           !#cube(size=[1.0, 1.0, 1.0]);
         }
 
-    This API is specified to PythonOpenScad. OpenPyScad and SolidPython use different
+    This API is specified to PythonOpenSCAD. OpenPyScad and SolidPython use different
     APIs for this feature.
     """
 

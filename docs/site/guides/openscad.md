@@ -1,6 +1,6 @@
 # OpenSCAD
 
-Python OpenSCAD uses the same shapes, names and settings as
+PythonOpenSCAD uses the same shapes, names and settings as
 [OpenSCAD](https://openscad.org/). Any model can be written as `.scad` source:
 
 ```python
@@ -29,7 +29,7 @@ generated source uses OpenSCAD's own `import()`.
 
 ## Modules and lazy unions
 
-Lazy union is the implicit union for the top level node. This is an experimental feature in OpenSCAD to render multi-component models to a 3mf file. PythonOpenScad supports this feature with `LazyUnion` but it needs to be the top level node. Also, in order
+Lazy union is the implicit union for the top level node. This is an experimental feature in OpenSCAD to render multi-component models to a 3mf file. PythonOpenSCAD supports this feature with `LazyUnion` but it needs to be the top level node. Also, in order
 to reduce duplication of code, the `Module` class will replace a tree with a module call and place the module code at a lower level in the script.
 
 ```python
@@ -86,7 +86,7 @@ Notably, the module functionality is used by AnchorScad for managing multi mater
 
 ## Global Parameters
 
-PythonOpenScad supports setting global OpenSCAD parameters (`$fn`, `$fa`, `$fs`) that control mesh resolution and fragment generation. These can be set using the `POSC_GLOBALS` object:
+PythonOpenSCAD supports setting global OpenSCAD parameters (`$fn`, `$fa`, `$fs`) that control mesh resolution and fragment generation. These can be set using the `POSC_GLOBALS` object:
 
 ```python
 from pythonopenscad import POSC_GLOBALS, Sphere

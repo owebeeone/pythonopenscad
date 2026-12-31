@@ -1,5 +1,5 @@
 """
-minkowski_example.py: A PythonOpenScad example gist.
+minkowski_example.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

@@ -8,11 +8,11 @@ See ``help(pythonopenscad)`` for an introduction. This module provides:
 * Documentation with links to the OpenSCAD reference
 * Modules, which reduce duplication in OpenSCAD source
 
-The primary client for PythonOpenScad is anchorSCAD, which provides higher-level 
+The primary client for PythonOpenSCAD is anchorSCAD, which provides higher-level 
 functionality for building complex models.
 
 See:
-    `PythonOpenScad <https://github.com/owebeeone/pythonopenscad>` (this)
+    `PythonOpenSCAD <https://github.com/owebeeone/pythonopenscad>` (this)
     `OpenSCAD <http://www.openscad.org/documentation.html>`
     `OpenPyScad <http://github.com/taxpon/openpyscad>`
     `SolidPython <http://github.com/SolidCode/SolidPython>`
@@ -169,7 +169,7 @@ POSC_GLOBALS = PoscGlobals()
 
 
 class Arg(object):
-    """Defines an argument and field for PythonOpenScad PoscBase based APIs."""
+    """Defines an argument and field for PythonOpenSCAD PoscBase based APIs."""
 
     def __init__(
         self,
@@ -524,13 +524,13 @@ class StringWriter(object):
         self._builder = []
 
     def get(self):
-        """Returns the contents. This is used by PythonOpenScad code in only the str
+        """Returns the contents. This is used by PythonOpenSCAD code in only the str
         and repr conversions which specifically create a StringWriter writer. Append
-        is the only mentod called by the PythonOpenScad renderer."""
+        is the only mentod called by the PythonOpenSCAD renderer."""
         return '\n'.join(self._builder + [''])
 
     def append(self, line):
-        """Called by the PythonOpenScad renderer/code_dump to write generated model
+        """Called by the PythonOpenSCAD renderer/code_dump to write generated model
         representation. Override this function to implement other output mechanisms."""
         self._builder.append(line)
 
@@ -546,7 +546,7 @@ class FileWriter(object):
         self.fp.write('\n')
 
     def append(self, line):
-        """Called by the PythonOpenScad renderer/code_dump to write generated model
+        """Called by the PythonOpenSCAD renderer/code_dump to write generated model
         representation. Override this function to implement other output mechanisms."""
         self.fp.write(line)
         self.fp.write('\n')
@@ -752,7 +752,7 @@ class CodeDumper(object):
 
 class CodeDumperForPython(CodeDumper):
     """Helper for pretty printing to Python code compatible with SolidPython
-    and PythonOpenScad.
+    and PythonOpenSCAD.
     Args:
         Same parameters as CodeDumper but overrides defaults for str_quotes and
         block_ends.

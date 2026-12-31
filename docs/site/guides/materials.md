@@ -67,7 +67,7 @@ priorities, and keeps holes separate until the end so that they reach everything
 
 ## Portable 3MF export
 
-Python OpenSCAD can export a **multi-material object as one portable 3MF file**.
+PythonOpenSCAD can export a **multi-material object as one portable 3MF file**.
 Group the material regions with a top-level `LazyUnion`. Each child stays
 a separate mesh in its original position, so you can assign filaments in
 your slicer without realigning the pieces.
@@ -172,7 +172,7 @@ and XDataTrees to package the meshes and material information.
 
 Use **GLB for viewing** and **3MF for printing**. A cylinder rim shows why.
 At the same position the wall normal points outward and the cap normal
-points up or down. Python OpenSCAD writes separate rendering vertices at
+points up or down. PythonOpenSCAD writes separate rendering vertices at
 that position with different [glTF `NORMAL` attributes](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#meshes).
 This keeps the wall smooth and the rim sharp, and carries analytic normals
 from path extrusions into viewers alongside materials and colours.

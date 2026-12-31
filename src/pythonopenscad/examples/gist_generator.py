@@ -1,7 +1,7 @@
 """
 gist_generator.py
 
-A utility to programmatically generate PythonOpenScad example "gists"
+A utility to programmatically generate PythonOpenSCAD example "gists"
 from a set of specifications. This allows for the rapid creation of
 consistent, high-quality example files that can be run as Python modules.
 """
@@ -24,7 +24,7 @@ A minimal example of `{class_name}`.\
 # It will be populated with data from each GistSpec object.
 GIST_TEMPLATE = '''
 """
-{filename}: A PythonOpenScad example gist.
+{filename}: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

@@ -48,7 +48,7 @@ def main():
     # This standalone build snapshot is not a GWZ workspace/member. The live
     # member and root indexes/HEADs are never staged or committed here.
     git(target, 'add', '--all')
-    git(target, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Prepare isolated Python OpenSCAD 2.3.0 review snapshot')
+    git(target, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Prepare isolated PythonOpenSCAD 2.3.0 review snapshot')
     # Read-only remote preflight uses HTTPS, avoiding local-source or SSH coupling.
     git(target, 'remote', 'set-url', 'origin', 'https://github.com/owebeeone/pythonopenscad.git')
     (target.parent / 'release.patch').write_bytes(git(target, 'diff', '--binary', 'HEAD^', 'HEAD'))

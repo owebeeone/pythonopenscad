@@ -112,7 +112,7 @@ in the tested environments. They do not establish support on every driver.
 
 ## Original compatibility assessment
 
-Assessed against Manifold 4.0.0 and Python OpenSCAD 2.3.0. This is a compatibility
+Assessed against Manifold 4.0.0 and PythonOpenSCAD 2.3.0. This is a compatibility
 release, not a claim that every new backend API has an OpenSCAD-style wrapper.
 
 | Feature | 2.3.0 behavior | Follow-up |

@@ -1,5 +1,5 @@
 '''
-Basic set of PythonOpenScad tests.
+Basic set of PythonOpenSCAD tests.
 
 '''
 

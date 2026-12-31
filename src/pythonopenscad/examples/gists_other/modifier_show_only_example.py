@@ -1,5 +1,5 @@
 """
-modifier_show_only_example.py: A PythonOpenScad example gist.
+modifier_show_only_example.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

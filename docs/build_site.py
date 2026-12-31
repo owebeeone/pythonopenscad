@@ -325,7 +325,7 @@ def title(name):
 
 def build_text():
     """llms.txt is an index. llms-full.txt holds the guides, rules and every example."""
-    index = [f"# Python OpenSCAD\n\n> {' '.join(SUMMARY.split())}\n",
+    index = [f"# PythonOpenSCAD\n\n> {' '.join(SUMMARY.split())}\n",
              "Rules that prevent most mistakes:\n",
              "- Settings go in the first call and shapes in the second: `Color(\"red\")(part)`, `Union()(*shapes)`.",
              "- `a + b` joins, `a - b` cuts, `a * b` keeps the overlap. Cut past the surface, and overlap what should fuse.",
@@ -337,7 +337,7 @@ def build_text():
     index += ["## Examples\n", *(f"- [{t}]({URL}examples/{n}.md)" for n, t, *_ in examples())]
     (OUT / "llms.txt").write_text("\n".join(index) + "\n", encoding="utf-8", newline="\n")
     names = [n for _, group in PAGES for n in group] + [f"examples/{n}" for n, *_ in examples()]
-    full = f"# Python OpenSCAD {p_version()}\n\n{SUMMARY}\n\n" + "\n---\n\n".join(plain(n) for n in names)
+    full = f"# PythonOpenSCAD {p_version()}\n\n{SUMMARY}\n\n" + "\n---\n\n".join(plain(n) for n in names)
     (OUT / "llms-full.txt").write_text(full, encoding="utf-8", newline="\n")
 
 

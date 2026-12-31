@@ -1,9 +1,10 @@
 ---
 hide: [navigation, toc]
 ---
-# Python OpenSCAD
+# PythonOpenSCAD
 
-Build solid models in Python, and write STL, 3MF, GLB and PNG files.
+PythonOpenSCAD is a Python library for building solid models and writing STL, 3MF, GLB and
+PNG files.
 
 <div class="showcase" markdown>
 
@@ -49,7 +50,7 @@ That is everything you need. Models are evaluated by
 ## See what it can do
 
 The [AnchorSCAD Browser](https://owebeeone.github.io/anchorscad-browser/) shows hundreds
-of models that you can turn and inspect. Python OpenSCAD rendered all of them.
+of models that you can turn and inspect. PythonOpenSCAD rendered all of them.
 
 [AnchorSCAD](https://github.com/owebeeone/anchorscad) builds on this library. It places
 parts by named anchors, and handles nested holes and overlapping materials. If a model

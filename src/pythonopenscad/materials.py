@@ -10,7 +10,7 @@ from .session import RenderSession
 
 @dataclass(frozen=True)
 class Material:
-    """Optional descriptor for standalone Python OpenSCAD models."""
+    """Optional descriptor for standalone PythonOpenSCAD models."""
     name: str
     physical: bool = True
     component: Component | None = None

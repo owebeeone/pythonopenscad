@@ -1,5 +1,5 @@
 """
-union_operator.py: A PythonOpenScad example gist.
+union_operator.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 

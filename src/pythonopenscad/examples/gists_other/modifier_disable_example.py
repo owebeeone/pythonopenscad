@@ -1,5 +1,5 @@
 """
-modifier_disable_example.py: A PythonOpenScad example gist.
+modifier_disable_example.py: A PythonOpenSCAD example gist.
 
 Note: This file was automatically generated.
 
