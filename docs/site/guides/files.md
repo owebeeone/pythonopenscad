@@ -45,6 +45,10 @@ reference-only models skip printable files and leave existing files untouched.
 
 Use `axes=False` to hide the graduated axes. The image dimensions are in pixels.
 
+The camera always looks from the same side and fits the whole model. To show another side,
+turn the model for the picture: `generate_resources(part.rotate([0, 0, 180]), png="back.png")`.
+To look inside, cut the model in half first.
+
 ## Cache geometry across related models
 
 Use one `RenderSession` when exporting an assembly, its parts, or several

@@ -30,7 +30,10 @@ generate_resources(model, three_mf="labelled.3mf", glb="labelled.glb")
 ```
 
 Colours are names, or `[red, green, blue]` with values from 0 to 1. A fourth value is
-opacity. Part names are stored in 3MF and GLB files. STL has no labels at all.
+opacity. A 3MF file is one object made of several meshes, so that they stay in position. To arrange
+pieces separately on the bed, use "split to objects" in your slicer, or write one file each.
+
+Part names are stored in 3MF and GLB files. STL has no labels at all.
 
 ## Regions should touch, not overlap
 

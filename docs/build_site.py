@@ -6,11 +6,17 @@ the reference, which comes from the code itself, and the files for AI assistants
     python docs/build_site.py
     uv tool run --from mkdocs==1.6.1 --with mkdocs-material==9.7.7 mkdocs build --strict
 """
+import contextlib
 import inspect
+import io
+import os
 from pathlib import Path
 import pkgutil
 import re
+import runpy
 import shutil
+import tempfile
+from unittest.mock import patch
 
 import pythonopenscad as p
 from pythonopenscad import base, materials, path
@@ -229,7 +235,8 @@ def build_examples():
         short, _, rest = title.partition(":")
         rows.append(f"| [![{short}](../images/parts/{name}.png){{ width=150 }}]({name}.md) "
                     f"| **[{short}]({name}.md)**<br>{cell(rest.strip().capitalize() or about.split('. ')[0])} |")
-        write(f"examples/{name}.md", f"# {title}\n\n![{short}](../images/parts/{name}.png){{ width=560 }}\n\n{about}\n\n"
+        write(f"examples/{name}.md", f"# {title}\n\n![{short}](../images/parts/{name}.png)"
+              f'{{ width=560 data-model="models/{name}.glb" }}\n\n{about}\n\n'
               f"```python\n{code}\n```\n\nIt prints:\n\n```text\n{output}\n```\n\n"
               f"This example is installed with the package. Run it with "
               f"`python -m pythonopenscad.examples.parts.{name}`.\n")
@@ -240,12 +247,59 @@ def build_examples():
           "[AnchorSCAD Browser](https://owebeeone.github.io/anchorscad-browser/).\n")
 
 
+def build_models():
+    """Write the models that view3d.js shows, from the same code as the pages."""
+    folder = OUT / "models"
+    folder.mkdir()
+    before = os.getcwd()
+    with tempfile.TemporaryDirectory() as scratch:
+        os.chdir(scratch)       # Some examples write the files that they import.
+        try:
+            for name, *_ in examples():
+                model = runpy.run_module(f"{parts.__name__}.{name}")["model"]
+                p.generate_resources(model, glb=folder / f"{name}.glb")
+            for page, name in (("index", "mount"), ("start", "tag")):
+                code = re.search(r"^```python\n(.*?)^```", (OUT / f"{page}.md").read_text(encoding="utf-8"), re.M | re.S)[1]
+                names = {"__name__": page}
+                with patch.object(p, "generate_resources"), contextlib.redirect_stdout(io.StringIO()):
+                    exec(compile(code, f"{page}.md", "exec"), names)
+                p.generate_resources(names[name], glb=folder / f"{name}.glb")
+        finally:
+            os.chdir(before)
+
+
 PAGES = (
     ("Guides", ("start", "guides/modelling", "guides/measuring", "guides/files", "guides/materials",
                 "guides/importing", "guides/curves", "guides/viewer", "guides/openscad")),
     ("Reference", ("reference/index", *(f"reference/{s[0]}" for s in SHAPES), "reference/output",
                    "reference/labels", "reference/paths")),
 )
+
+
+# What each page is for, so that an assistant can pick the right one from llms.txt.
+CONTENTS = {
+    "start": "first part, the two calls, joining and cutting",
+    "guides/modelling": "brackets, hollow parts, turned parts, rounding, twisting, and outlines that change with "
+                        "height (path factory, factory extrusion)",
+    "guides/measuring": "check size, volume, pieces and collisions in code",
+    "guides/files": "STL, 3MF, GLB, PNG and JSON, faster batches, pictures of other sides",
+    "guides/materials": "several materials, parts or labelled components in one file",
+    "guides/importing": "SVG, DXF, STL, 3MF, GLB and height maps",
+    "guides/curves": "exact arcs and splines, offsets, profiled sweeps, and every detail of path factories",
+    "guides/viewer": "interactive window and command line",
+    "guides/openscad": "`.scad` output, OpenSCAD equivalents, `$fn`",
+    "reference/index": "every class with its short form",
+    "reference/shapes-2d": "Square, Circle, Polygon, Text",
+    "reference/shapes-3d": "Cube, Cylinder, Sphere, Polyhedron",
+    "reference/extrude": "Linear_Extrude, Rotate_Extrude, Projection",
+    "reference/combine": "Union, Difference, Intersection, Hull, Minkowski, Fill, LazyUnion",
+    "reference/transforms": "Translate, Rotate, Scale, Resize, Mirror, Multmatrix, Offset, Color",
+    "reference/import": "Import, Surface",
+    "reference/openscad": "Module, Render",
+    "reference/output": "generate_resources, measure, write, RenderSession",
+    "reference/labels": "Material, Component, Ontology",
+    "reference/paths": "Path, PathFactory, EllipticalArc, Bezier curves, ExtrusionProfile",
+}
 
 
 def plain(name):
@@ -279,7 +333,7 @@ def build_text():
              "- `print(model.measure())` shows the bounds, volume and number of separate pieces. Check them before finishing.",
              f"\nEverything in one file: [llms-full.txt]({URL}llms-full.txt)\n"]
     for heading, names in PAGES:
-        index += [f"## {heading}\n", *(f"- [{title(n)}]({URL}{n}.md)" for n in names), ""]
+        index += [f"## {heading}\n", *(f"- [{title(n)}]({URL}{n}.md): {CONTENTS[n]}" for n in names), ""]
     index += ["## Examples\n", *(f"- [{t}]({URL}examples/{n}.md)" for n, t, *_ in examples())]
     (OUT / "llms.txt").write_text("\n".join(index) + "\n", encoding="utf-8", newline="\n")
     names = [n for _, group in PAGES for n in group] + [f"examples/{n}" for n, *_ in examples()]
@@ -297,6 +351,7 @@ def build():
     shutil.copytree(HERE / "site", OUT)
     build_examples()
     build_reference()
+    build_models()
     build_text()
     for page in OUT.rglob("*.md"):
         name = page.relative_to(OUT).with_suffix("").as_posix()

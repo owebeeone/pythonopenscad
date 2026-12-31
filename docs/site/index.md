@@ -21,7 +21,7 @@ generate_resources(mount, stl="mount.stl", png="mount.png")
 print(mount.measure())
 ```
 
-![An L-shaped mount with two holes through each face](images/mount.png)
+![An L-shaped mount with two holes through each face](images/mount.png){ data-model="models/mount.glb" }
 
 </div>
 

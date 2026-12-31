@@ -1275,7 +1275,7 @@ class Rotate(PoscParentBase):
     """Rotate child nodes. This comes in two forms, the first form
     is a single angle and optional axis of rotation, the second form
     is a vector of angles for three consecutive rotations about the
-    z, y and z axis."""
+    x, y and then z axis."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(
         'rotate',
@@ -2075,7 +2075,11 @@ class Text(PoscBase):
 
 @apply_posc_attributes
 class Polyhedron(PoscBase):
-    """Creates an arbitrary polyhedron 3D object.
+    """Creates a solid from points and the faces that join them.
+
+    The faces must enclose the solid completely. List each face's points
+    clockwise, seen from outside, as OpenSCAD does. Direct rendering accepts
+    faces that all go the other way, but OpenSCAD source doesn't.
     Note: triangles is deprecated."""
 
     OSC_API_SPEC = OpenScadApiSpecifier(

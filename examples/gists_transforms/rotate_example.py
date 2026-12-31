@@ -8,7 +8,7 @@ A minimal example of `Rotate`.
 Rotate child nodes. This comes in two forms, the first form
     is a single angle and optional axis of rotation, the second form
     is a vector of angles for three consecutive rotations about the
-    z, y and z axis.
+    x, y and then z axis.
 
 Converts to an OpenScad "rotate" primitive.
 See OpenScad `rotate docs <http://en.wikibooks.org/wiki/OpenSCAD_User_Manual/Transformations#rotate>` for more information.

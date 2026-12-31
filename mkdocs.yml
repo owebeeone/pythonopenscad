@@ -22,6 +22,9 @@ theme:
 plugins: [search]
 hooks: [docs/site_hook.py]
 extra_css: [site.css]
+extra_javascript:
+  - path: view3d.js
+    type: module
 markdown_extensions: [admonition, attr_list, md_in_html, tables, pymdownx.highlight, pymdownx.superfences]
 validation: {anchors: warn}
 nav:

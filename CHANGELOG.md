@@ -17,11 +17,17 @@
 - Add an introduction to `help(pythonopenscad)`, path examples to
   `help(pythonopenscad.path)`, and ordinary Python types to signatures.
 - Add a documentation website with guides, examples, a reference made from the
-  code, and `llms.txt` for AI assistants. Most of the README moved there.
+  code, and `llms.txt` for AI assistants. Models can be turned in 3D on the page.
+  Most of the README moved there.
+- Fix `Polyhedron` with faces wound clockwise from outside, as OpenSCAD requires.
+  Direct rendering made such solids inside out, with a negative volume. Faces
+  wound the other way still work.
+- Correct the documented order of `Rotate` angles: x, y, then z.
+- Remove a PyOpenGL warning when the package is used.
 - Add 17 realistic example parts in `pythonopenscad.examples.parts`, and include
   the import and path examples in the package.
-- Store part names in 3MF files, as in GLB. This requires the `anchorscad-3mf`
-  release that adds `Region.part`.
+- Store part names in 3MF files, as in GLB. This requires
+  `anchorscad-3mf` 0.4.2.
 
 ## 3.0.4
 

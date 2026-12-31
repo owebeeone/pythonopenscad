@@ -35,10 +35,12 @@ def test_samples(page, tmp_path, monkeypatch):
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     folder = tmp_path_factory.mktemp("site")
+    here = set(Path.cwd().iterdir())
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(build_site, "OUT", folder / "pages")
         patch.setattr(build_site, "TEXT", folder / "text")
         build_site.build()
+    assert set(Path.cwd().iterdir()) == here      # It leaves nothing behind.
     return folder
 
 
@@ -46,6 +48,15 @@ def test_every_page_is_in_the_menu(site):
     menu = set(re.findall(r"[\w/-]+\.md", (ROOT / "mkdocs.yml").read_text(encoding="utf-8")))
     pages = {p.relative_to(site / "pages").as_posix() for p in (site / "pages").rglob("*.md")}
     assert menu == pages
+
+
+def test_pictures_have_their_models(site):
+    pages = site / "pages"
+    named = {m for f in pages.rglob("*.md") for m in re.findall(r'data-model="([^"]+)"', f.read_text(encoding="utf-8"))}
+    assert named == {f"models/{f.name}" for f in (pages / "models").iterdir()}
+    assert len(named) == 19
+    script = (pages / "view3d.js").read_text(encoding="utf-8")
+    assert all((pages / name).exists() for name in re.findall(r"local\('([^']+)'\)", script))
 
 
 def test_reference_covers_every_shape():

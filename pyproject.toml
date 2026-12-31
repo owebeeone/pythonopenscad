@@ -39,7 +39,7 @@ dependencies = [
     "pyglm>=2.8.0",
     "hershey-fonts>=2.1.0",
     "anchorscad-linear>=0.2.0",
-    "anchorscad-3mf>=0.4.1",
+    "anchorscad-3mf>=0.4.2",
 ]
 
 [project.urls]

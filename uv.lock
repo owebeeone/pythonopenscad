@@ -9,7 +9,7 @@ resolution-markers = [
 
 [[package]]
 name = "anchorscad-3mf"
-version = "0.4.1"
+version = "0.4.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "datatrees" },
@@ -18,9 +18,9 @@ dependencies = [
     { name = "numpy-stl" },
     { name = "xdatatrees" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/27/a6/292cb185a633afb0b5fc54152dbfb2987fc8267952d3c38100970cdf84c4/anchorscad_3mf-0.4.1.tar.gz", hash = "sha256:ecd1e7bb33ff29bd9f34a676b36cda767697dc0a42fbbed6c75a4deae20fd31e", size = 32607, upload-time = "2026-12-30T15:54:53.077Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3e/90/1335a0dd1045e9d4c462e092c0728eed56dcbb7a1e6b5d5512998501dc27/anchorscad_3mf-0.4.2.tar.gz", hash = "sha256:6fc0774c8db7458b6768fd7e9a167555fa5f1f2b80293a3a5f41e612192bd761", size = 32777, upload-time = "2026-12-31T08:54:36.985Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/8c/3a608cff0393f5d031434e699f253227bd6dbe45e9ca7c353793e10568fc/anchorscad_3mf-0.4.1-py3-none-any.whl", hash = "sha256:07323875ba001a139da1c4a8ca9b1fc813c27cfb6ebe364e14458bbe0d3d0b19", size = 29632, upload-time = "2026-12-30T15:54:51.873Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/5e/8cc787038106da5ec4ba713fb3acab88a27d705cb69c76c7a195ee2d5742/anchorscad_3mf-0.4.2-py3-none-any.whl", hash = "sha256:eeb4d3a4cb7095dcdfe893a9711d591bb5f8d30ef7d2a71249d093d223fbe274", size = 29699, upload-time = "2026-12-31T08:54:35.779Z" },
 ]
 
 [[package]]
@@ -1561,7 +1561,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "anchorscad-3mf", specifier = ">=0.4.1" },
+    { name = "anchorscad-3mf", specifier = ">=0.4.2" },
     { name = "anchorscad-linear", specifier = ">=0.2.0" },
     { name = "anchorscad-test-tools", marker = "extra == 'test'", specifier = ">=0.1.0" },
     { name = "datatrees", specifier = ">=0.2.1" },

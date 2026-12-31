@@ -246,6 +246,23 @@ def test_get_resize_scale():
     np.testing.assert_array_almost_equal(scale, np.array([5.0, 1.0, 5.0]))
 
 
+@pytest.mark.parametrize("clockwise", [True, False])
+@pytest.mark.parametrize("triangles", [True, False])
+def test_polyhedron_accepts_either_winding(clockwise, triangles):
+    from pythonopenscad import Cube, Polyhedron
+
+    # A pyramid away from the origin, clockwise from outside as OpenSCAD requires.
+    points = [(x + 50, y - 70, z + 9) for x, y, z in ((0, 0, 0), (0, 10, 0), (10, 10, 0), (10, 0, 0), (5, 5, 10))]
+    sides = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)]
+    faces = sides + ([(2, 1, 0), (3, 2, 0)] if triangles else [(3, 2, 1, 0)])
+    if not clockwise:
+        faces = [face[::-1] for face in faces]
+    pyramid = Polyhedron(points=points, **{"triangles" if triangles else "faces": faces})
+    assert pyramid.measure().volume == pytest.approx(1000 / 3)
+    joined = (pyramid + Cube([10, 10, 5]).translate([50, -70, 4])).measure()
+    assert (joined.volume, joined.pieces) == (pytest.approx(1000 / 3 + 500), 1)
+
+
 if __name__ == "__main__":
     # test_polyhedron()
     pytest.main([__file__])

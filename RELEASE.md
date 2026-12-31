@@ -35,6 +35,9 @@ python docs/build_site.py    # Stages the pages in build/site-src.
 uv tool run --from mkdocs==1.6.1 --with mkdocs-material==9.7.7 mkdocs build --strict
 ~~~
 
+`docs/site/anchorscad-viewer.js` is a built copy of the 3D view in `anchorscad-viewer`.
+To update it, run `npm run build:embed` there and copy both files from `dist/embed`.
+
 GitHub Pages must be enabled once, under **Settings > Pages > Source: GitHub Actions**.
 
 <!-- gearu:release:start -->

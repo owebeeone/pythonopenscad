@@ -28,7 +28,7 @@ if __name__ == "__main__":
 Run it with `python tag.py`. It writes the files, and prints the size, volume and
 number of separate pieces.
 
-![A name tag with raised letters and a hole at one end](images/tag.png)
+![A name tag with raised letters and a hole at one end](images/tag.png){ data-model="models/tag.glb" }
 
 ## What that did
 

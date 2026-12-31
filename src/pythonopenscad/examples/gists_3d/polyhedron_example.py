@@ -5,7 +5,11 @@ Note: This file was automatically generated.
 
 A minimal example of `Polyhedron`.
 
-Creates an arbitrary polyhedron 3D object.
+Creates a solid from points and the faces that join them.
+
+    The faces must enclose the solid completely. List each face's points
+    clockwise, seen from outside, as OpenSCAD does. Direct rendering accepts
+    faces that all go the other way, but OpenSCAD source doesn't.
     Note: triangles is deprecated.
 
 Converts to an OpenScad "polyhedron" primitive.

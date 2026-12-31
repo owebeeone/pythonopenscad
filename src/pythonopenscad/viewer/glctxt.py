@@ -11,7 +11,6 @@ import OpenGL.GLUT as glut
 # Enable PyOpenGL's error checking
 OpenGL = sys.modules["OpenGL"]
 OpenGL.ERROR_CHECKING = True
-OpenGL.ERROR_LOGGING = True
 # Ensure PyOpenGL allows the deprecated APIs
 OpenGL.FORWARD_COMPATIBLE_ONLY = False
 

@@ -48,6 +48,8 @@ peg = Cylinder(h=10, r=2.8, _fn=64).translate([20, 10, -3])
 assert (plate * peg).measure().volume == 0
 ```
 
+The volume is 0, never `None`, when solids share nothing.
+
 ## Centre or scale something of unknown size
 
 Useful for imported files:

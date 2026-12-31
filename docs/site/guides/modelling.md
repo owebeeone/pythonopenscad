@@ -124,6 +124,78 @@ x -23.7588..23.7588  y -23.7588..23.7588  z 0..60  volume 58813.7 mm^3  pieces 1
 A positive `twist` turns clockwise seen from above. `scale` is the size of the top compared
 with the bottom. More `slices` make a smoother twist.
 
+## Outlines that change with height
+
+`linear_extrude` can only twist and scale one outline. When the outline itself must change,
+as in a square that becomes round, or ribs that grow and fade, describe it with a **path
+factory**. This is also called a factory extrusion. You write a function that returns the
+outline at any height, and the library joins the layers into one smooth solid:
+
+```python
+import cmath
+import math
+
+from pythonopenscad import Cylinder, Linear_Extrude, generate_resources
+from pythonopenscad.path import Contour, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer, SourceSegment
+
+
+class Post(PathFactory):
+    """A square with round corners. The corners grow until the top is almost a circle."""
+
+    def samples(self):
+        return [i / 24 for i in range(25)]      # From 0 at the bottom to 1 at the top.
+
+    def sizes(self, r):
+        half, corner = 20 - 5 * r, 3 + 11.5 * r
+        return half, corner, half - corner      # Half the width, the corner radius, half the flat side.
+
+    def layer(self, r):
+        half, corner, flat = self.sizes(r)
+        edges = []
+        for i in range(4):                      # One side and one corner, turned four times.
+            turn = 1j ** i
+            side = Line(turn * (half - flat * 1j), turn * (half + flat * 1j))
+            arc = EllipticalArc(turn * (flat + flat * 1j), corner, corner * 1j, i * math.pi / 2, math.pi / 2)
+            edges += [SourceSegment.from_curve(f"side-{i}", side), SourceSegment.from_curve(f"corner-{i}", arc)]
+        return PathFactoryLayer(50 * r, Path((Contour(tuple(edges)),), tolerance=0.02))
+
+    def derivative(self, r, address):
+        """How fast the point at address moves in x, y and z as r grows."""
+        kind, i = address.segment_id.split("-")
+        turn, t = 1j ** int(i), address.t
+        if kind == "side":
+            move = turn * (-5 - 16.5j * (2 * t - 1))
+        else:
+            move = turn * (-16.5 - 16.5j + 11.5 * cmath.exp(1j * t * math.pi / 2))
+        return move.real, move.imag, 50
+
+
+post = Linear_Extrude(path=Post()) - Cylinder(h=52, r=6, _fn=96).translate([0, 0, -1])
+
+generate_resources(post, stl="post.stl", glb="post.glb")
+print(post.measure())
+```
+
+```text
+x -20..20  y -20..20  z 0..50  volume 52234.6 mm^3  pieces 1
+```
+
+- `r` runs from 0 to 1. `samples` lists the layers that must exist. Extra layers are added
+  where the shape needs them.
+- Every layer must have the same named pieces, in the same order. A feature that appears
+  partway up is there from the start, with no height yet.
+- `derivative` says how fast each point moves. It makes the shading exact, and doesn't
+  change the shape. The method is required, but it can return `None`, which shades from the
+  triangles instead.
+- The outline can follow any formula, so one factory can combine a curved silhouette with a
+  surface pattern. Many short lines make a detailed pattern, but are slow: 600 lines and 240
+  layers take a few minutes. Try a new shape with a quarter of the lines and layers first.
+
+See [exact curves](curves.md#vary-an-outline-with-a-pathfactory) for holes, points at the
+ends, and sweeps around an axis. Two simpler cases don't need a factory: a round part is a
+[turned profile](#turned-parts-revolve-a-profile), and a pattern of separate ribs or bumps
+can be joined onto a plain body with `Union()(body, *bumps)`.
+
 ## Parts that move
 
 Leave a gap of 0.3 to 0.5 mm between parts that print in place, and check that the

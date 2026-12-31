@@ -1095,6 +1095,13 @@ class M3dRenderer(RendererBase):
         else:
             tri_verts = np.asarray(triangles, dtype=np.uint32)
 
+        # OpenSCAD winds faces clockwise seen from outside, and Manifold the other
+        # way. Accept both, since a solid wound the wrong way has a negative volume.
+        a, b, c = np.asarray(verts, dtype=np.float64)[tri_verts].transpose(1, 0, 2)
+        middle = a.mean(axis=0) if len(a) else 0.0
+        if np.einsum("ij,ij->", a - middle, np.cross(b - middle, c - middle)) < 0:
+            tri_verts = tri_verts[:, ::-1]
+
         try:
             return self._mesh(vert_properties=verts_array, tri_verts=tri_verts)
         except Exception as e:
