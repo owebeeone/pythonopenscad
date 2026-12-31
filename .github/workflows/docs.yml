@@ -1,10 +1,9 @@
-# Publishes the documentation website once a release is on PyPI, so that they match.
+# Publishes the documentation website whenever master changes, separately from PyPI releases.
 name: Publish documentation
 
 on:
-  workflow_run:
-    workflows: [Upload Python Package]
-    types: [completed]
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -16,12 +15,9 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-python@v5
         with:

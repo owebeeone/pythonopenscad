@@ -26,8 +26,8 @@ dependencies and the lockfile if needed. Commit the pins and sources together.
 
 ## Documentation website
 
-`.github/workflows/docs.yml` publishes the website after the PyPI upload succeeds,
-from the same commit. To build it locally:
+`.github/workflows/docs.yml` publishes the website whenever `master` is pushed. It
+doesn't depend on a PyPI release. To build it locally:
 
 ~~~sh
 python docs/samples.py       # Runs every sample and records what it prints.
