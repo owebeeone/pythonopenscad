@@ -338,3 +338,15 @@ def test_glb_blending_matches_stored_alpha(tmp_path, varying, alpha):
         stored *= attributes["COLOR_0"][faces, 3].min()
     assert stored == np.float32(alpha)
     assert material.get("alphaMode", "OPAQUE") == ("BLEND" if stored < 1 else "OPAQUE")
+
+
+def test_part_is_independent_of_material_and_component(tmp_path):
+    path = tmp_path / "assembly.glb"
+    model = p.LazyUnion()(*[
+        p.Cube(1).setDescriptor(Material("default", part=name, component=C1))
+        for name in ("left", "right")])
+    write_glb(model, path)
+    data = path.read_bytes()
+    nodes = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])["nodes"]
+    assert [n["extras"]["part"] for n in nodes if "mesh" in n] == ["left", "right"]
+    assert any(n.get("extras", {}).get("component") == C1.id for n in nodes)

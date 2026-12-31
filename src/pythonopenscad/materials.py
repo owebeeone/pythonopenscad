@@ -14,6 +14,7 @@ class Material:
     name: str
     physical: bool = True
     component: Component | None = None
+    part: str | None = None
 
 
 class ExportRegion(tuple):
@@ -22,10 +23,12 @@ class ExportRegion(tuple):
     ``component`` is separate so that the three values unpack as they always have.
     """
     component: Component | None
+    part: str | None
 
-    def __new__(cls, material, printable, solid, component=None):
+    def __new__(cls, material, printable, solid, component=None, part=None):
         region = super().__new__(cls, (material, printable, solid))
         region.component = component
+        region.part = part
         return region
 
 
@@ -54,8 +57,10 @@ def _materials(node):
     elif callable(getattr(descriptor, "get_material", None)):
         # AnchorSCAD PartMaterial, without importing AnchorSCAD.
         material = descriptor.get_material()
+        get_part = getattr(descriptor, "get_part", None)
+        part = getattr(get_part(), "name", None) if callable(get_part) else None
         yield Material(material.name, getattr(getattr(material, "kind", None), "physical", True),
-                       getattr(descriptor, "component", None))
+                       getattr(descriptor, "component", None), part)
     else:
         for child in _visible_children(node):
             yield from _materials(child)
@@ -101,4 +106,5 @@ def export_regions(model, *, session=None):
         for solid in solids:
             if not solid.is_empty():
                 yield ExportRegion(material.name if material else None, physical, solid,
-                                   material.component if material else None)
+                                   material.component if material else None,
+                                   material.part if material else None)

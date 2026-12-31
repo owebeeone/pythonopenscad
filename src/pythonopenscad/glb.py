@@ -40,6 +40,9 @@ def write_glb_regions(rendered, filename, *, name="Model", ontology=None):
         node = {"name": material or "Unassigned", "mesh": writer.mesh(material, solid.to_mesh64())}
         if not printable:
             node["extras"] = {"printable": False}
+        part = getattr(region, "part", None)
+        if part is not None:
+            node.setdefault("extras", {})["part"] = part
         index = writer.add("nodes", node)
         component = getattr(region, "component", None)
         if component is None:
