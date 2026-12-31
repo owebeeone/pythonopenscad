@@ -1798,7 +1798,7 @@ class Linear_Extrude(_PathExtrusion):
                 'scale',
                 one_of(float, VECTOR2_FLOAT),
                 None,
-                'A scale factor to applied to the children incrementally per extrusion layer.',
+                'A scale factor applied to the children incrementally per extrusion layer.',
                 attr_name='scale_',
             ),
             FN_ARG,

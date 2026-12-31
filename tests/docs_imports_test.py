@@ -23,12 +23,12 @@ def read_solid(filename):
     ("Import a 3MF assembly", "bored.3mf", (-18, -18, 0, 18, 18, 14)),
     ("Heightmaps", "peak.stl", (-1, -1, -1, 1, 1, 4)),
 ])
-def test_readme(tmp_path, monkeypatch, title, output, bounds):
+def test_import_guide(tmp_path, monkeypatch, title, output, bounds):
     monkeypatch.chdir(tmp_path)
-    guide = (ROOT / "README.md").read_text(encoding="utf8")
+    guide = (ROOT / "docs/site/guides/importing.md").read_text(encoding="utf8")
     section = guide.split(f"## {title}\n", 1)[1].split("\n## ", 1)[0]
     source, = re.findall(r"^```python\n(.*?)^```", section, re.M | re.S)
-    exec(compile(source, "README.md", "exec"), {})
+    exec(compile(source, "importing.md", "exec"), {})
     assert read_solid(output).bounding_box() == pytest.approx(bounds)
 
 

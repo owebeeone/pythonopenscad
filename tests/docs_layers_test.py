@@ -34,12 +34,12 @@ def test_reference_sections(kind, count, monkeypatch):
 def test_sweep_guide_examples_render_independently():
     import re
 
-    readme = (ROOT / "README.md").read_text(encoding="utf8")
-    guide = readme.split("## Extrude an analytic path\n", 1)[1].split("\n## ", 1)[0]
+    page = (ROOT / "docs/site/guides/curves.md").read_text(encoding="utf8")
+    guide = page.split("## Extrude an analytic path\n", 1)[1].split("\n## ", 1)[0]
     examples = re.findall(r"^```python\n(.*?)^```", guide, re.M | re.S)
     assert len(examples) == 4
     for source, models in zip(examples, (("tapered", "sector"), ("part",), ("cone",), ("part",))):
         namespace = {}
-        exec(compile(source, "README.md", "exec"), namespace)
+        exec(compile(source, "curves.md", "exec"), namespace)
         for name in models:
             assert namespace[name]._build_path({}).volume() > 0

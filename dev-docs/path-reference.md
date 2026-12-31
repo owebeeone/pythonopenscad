@@ -39,7 +39,7 @@ that created it and to every documented use without searching the repository.
   authoring time. Conversion may run much later inside a renderer.
 - Python OpenSCAD has 36 generated gists in the examples groups. Its
   [generator](../src/pythonopenscad/examples/gist_generator.py) and
-  [extrusion examples](../README.md) provide the starting material. Direct
+  [extrusion examples](../docs/site/guides/curves.md) provide the starting material. Direct
   rendering and GLB can carry authored corner normals. Generated polyhedra
   preserve geometry but do not encode the original Python call sites.
 
@@ -227,8 +227,8 @@ assets are served locally.
 mkdir -p build
 npm pack @google/model-viewer@4.0.0 --pack-destination build
 python docs/interactive/build.py build/google-model-viewer-4.0.0.tgz
-uv tool run --from mkdocs==1.6.1 --with mkdocs-material==9.7.7 mkdocs build --strict
-python -m http.server 8765 --bind 127.0.0.1 --directory build/site
+uv tool run --from mkdocs==1.6.1 --with mkdocs-material==9.7.7 mkdocs build --strict -f docs/interactive/mkdocs.yml
+python -m http.server 8765 --bind 127.0.0.1 --directory build/reference-site
 ```
 
 Open http://127.0.0.1:8765/ and select the right or left curve. Switch

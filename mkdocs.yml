@@ -1,21 +1,69 @@
+# Run python docs/build_site.py first. It stages the pages.
 site_name: Python OpenSCAD
-docs_dir: build/reference
+site_url: https://owebeeone.github.io/pythonopenscad/
+site_description: Build solid models in Python, and write STL, 3MF, GLB and PNG files.
+repo_url: https://github.com/owebeeone/pythonopenscad
+edit_uri: ""
+docs_dir: build/site-src
 site_dir: build/site
 theme:
   name: material
   font: false
   palette:
-    primary: teal
-plugins:
-  - search
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      toggle: {icon: material/weather-night, name: Switch to dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      toggle: {icon: material/weather-sunny, name: Switch to light mode}
+  features: [navigation.tabs, navigation.indexes, navigation.top, content.code.copy, search.suggest]
+plugins: [search]
+hooks: [docs/site_hook.py]
+extra_css: [site.css]
+markdown_extensions: [admonition, attr_list, md_in_html, tables, pymdownx.highlight, pymdownx.superfences]
+validation: {anchors: warn}
 nav:
-  - One outline, two sweeps: index.md
-  - Profile layers: profile.md
-  - Factory layers: factory.md
-  - Caller provenance: provenance.md
-extra_css:
-  - inspect.css
-extra_javascript:
-  - path-viewer.js
-  - path: model-viewer.min.js
-    type: module
+  - Home: index.md
+  - Get started: start.md
+  - Guides:
+      - Modelling: guides/modelling.md
+      - Measuring: guides/measuring.md
+      - Writing files: guides/files.md
+      - Materials, parts and components: guides/materials.md
+      - Importing files: guides/importing.md
+      - Exact curves: guides/curves.md
+      - The viewer: guides/viewer.md
+      - OpenSCAD: guides/openscad.md
+  - Examples:
+      - examples/index.md
+      - Cable clip: examples/cable_clip.md
+      - Honeycomb panel: examples/honeycomb_panel.md
+      - Screw box: examples/screw_box.md
+      - Phone stand: examples/phone_stand.md
+      - Bottle cap: examples/bottle_cap.md
+      - Rotating rings: examples/rotating_rings.md
+      - Spiral planter: examples/spiral_planter.md
+      - Pipe elbow: examples/pipe_elbow.md
+      - Gasket: examples/gasket.md
+      - Pen grip: examples/pen_grip.md
+      - Logo coaster: examples/logo_coaster.md
+      - Drill jig: examples/drill_jig.md
+      - House number: examples/house_number.md
+      - Screwdriver handle: examples/screwdriver_handle.md
+      - Warning sign: examples/warning_sign.md
+      - Sensor board: examples/sensor_board.md
+      - LED strip: examples/led_strip.md
+  - Reference:
+      - reference/index.md
+      - 2D shapes: reference/shapes-2d.md
+      - 3D shapes: reference/shapes-3d.md
+      - Extrusions: reference/extrude.md
+      - Combining shapes: reference/combine.md
+      - Moving and changing: reference/transforms.md
+      - Importing files: reference/import.md
+      - OpenSCAD source: reference/openscad.md
+      - Files and measuring: reference/output.md
+      - Materials and components: reference/labels.md
+      - Exact paths: reference/paths.md

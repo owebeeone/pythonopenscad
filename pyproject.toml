@@ -10,7 +10,7 @@ version = "3.0.4"
 authors = [
     { name = "Gianni Mariani", email = "gianni@mariani.ws" },
 ]
-description = "Yet Another Python OpenSCAD API. This is a thin wrapper for generating OpenSCAD 3D model scripts."
+description = "Build solid models in Python, and write STL, 3MF, GLB, PNG and OpenSCAD files."
 readme = "README.md"
 requires-python = ">=3.10"
 classifiers = [
@@ -43,6 +43,7 @@ dependencies = [
 ]
 
 [project.urls]
+Documentation = "https://owebeeone.github.io/pythonopenscad/"
 Homepage = "https://github.com/owebeeone/pythonopenscad"
 "Bug Tracker" = "https://github.com/owebeeone/pythonopenscad/issues"
 
@@ -56,7 +57,7 @@ exclude = ["src/pythonopenscad/m3d_util.py", "my_model.scad", "**/__pycache__", 
 packages = ["src/pythonopenscad"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/docs/interactive/*.py", "/examples", "/assets", "/tools", "/README.md", "/CHANGELOG.md", "/MANIFOLD4.md", "/RELEASE.md", "/AGENTS.md", "/gearu.toml", "/pyproject.toml", "/pytest.ini", "/uv.lock"]
+include = ["/src", "/tests", "/docs/*.py", "/docs/interactive/*.py", "/docs/site", "/mkdocs.yml", "/examples", "/assets", "/tools", "/README.md", "/CHANGELOG.md", "/MANIFOLD4.md", "/RELEASE.md", "/AGENTS.md", "/gearu.toml", "/pyproject.toml", "/pytest.ini", "/uv.lock"]
 
 [tool.hatch.envs.test]
 dependencies = [

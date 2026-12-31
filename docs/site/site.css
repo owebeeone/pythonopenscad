@@ -1,0 +1,5 @@
+/* The front page's code and picture stand side by side when there is room. */
+.md-typeset .showcase { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; align-items: center; }
+.md-typeset .showcase img { display: block; margin: auto; max-height: 20rem; }
+@media (min-width: 60em) { .md-typeset .showcase { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+.md-typeset img { border-radius: .3rem; }

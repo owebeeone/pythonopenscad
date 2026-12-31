@@ -24,6 +24,19 @@ and package Python modules. Run `python tools/sync_geometry.py` and review
 the resulting changes under `_path_import` and `_lofter`. Refresh project
 dependencies and the lockfile if needed. Commit the pins and sources together.
 
+## Documentation website
+
+`.github/workflows/docs.yml` publishes the website after the PyPI upload succeeds,
+from the same commit. To build it locally:
+
+~~~sh
+python docs/samples.py       # Runs every sample and records what it prints.
+python docs/build_site.py    # Stages the pages in build/site-src.
+uv tool run --from mkdocs==1.6.1 --with mkdocs-material==9.7.7 mkdocs build --strict
+~~~
+
+GitHub Pages must be enabled once, under **Settings > Pages > Source: GitHub Actions**.
+
 <!-- gearu:release:start -->
 ## Gearu Release Process
 
