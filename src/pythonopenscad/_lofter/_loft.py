@@ -2,6 +2,8 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache, partial
+import math
 
 import numpy as np
 
@@ -9,6 +11,8 @@ from ._path_mesh import _ordered_boundaries, tesselate_between_paths
 
 Vertex = tuple[int, int]
 Triangle = tuple[Vertex, Vertex, Vertex]
+_MIN_QUALITY = 64 * np.finfo(float).eps
+_MISSING = (math.nan,) * 3
 NormalSource = Callable[[tuple[int, int], Vertex, Triangle], Sequence | None]
 
 
@@ -39,6 +43,80 @@ def _matching_strip(a, start_a, b, start_b):
     return faces
 
 
+def _quad_strip(placed, a, start_a, b, start_b, pairs, reverse, resolve):
+    """Batch a strip in which every vertex is pinned, or return None.
+
+    Pinned edges cannot move, so the strip is a row of quads whose diagonals
+    are independent. Order and orient the triangles as the general route does.
+    """
+    n = len(a)
+    if not len(pairs) == n == len(b):
+        return None
+    swapped = start_a > start_b
+    if swapped:
+        a, start_a, b, start_b = b, start_b, a, start_a
+        pairs = sorted((j, i) for i, j in pairs)
+    match = np.array(pairs, dtype=np.intp)[:, 1]
+    # Each quad joins edge p-q on the first ring to edge r-s on the second.
+    p, q, r = np.arange(n), np.roll(np.arange(n), -1), match
+    s = np.roll(match, -1)
+    # The shorter diagonal in the matching outlines is the starting choice.
+    from_q = np.sum((a[q] - b[r])**2, axis=1) <= np.sum((a[p] - b[s])**2, axis=1)
+    p, q, r, s = p + start_a, q + start_a, r + start_b, s + start_b
+    base = np.column_stack((p, q, np.where(from_q, r, s)))
+    fan = np.column_stack((np.where(from_q, q, p), s, r))
+    if swapped:
+        base = base[:, [1, 0, 2]]
+        fan = fan[:, [0, 2, 1]]
+    if reverse:
+        base, fan = base[:, ::-1], fan[:, ::-1]
+    # A fan belongs to the first-ring vertex it touches, before that vertex's edge.
+    slots = np.stack((np.roll(fan, 1, axis=0), fan, base), axis=1)
+    used = np.column_stack((np.roll(from_q, 1), ~from_q, np.ones(n, dtype=bool)))
+    faces = slots[used]
+    if resolve is None:
+        return faces
+
+    place = np.cumsum(used).reshape(used.shape) - 1
+    base_at = place[:, 2]
+    fan_at = np.where(from_q, np.roll(place[:, 0], -1), place[:, 1])
+    forward = from_q ^ swapped ^ reverse  # The base runs up the diagonal, first ring to second.
+    first, second = np.where(forward, base_at, fan_at), np.where(forward, fan_at, base_at)
+    u, v = np.where(from_q, q, p), np.where(from_q, r, s)
+    other = np.where(from_q, p, q), np.where(from_q, s, r)
+    left = np.where(forward, *other)
+    right = np.where(forward, *other[::-1])
+    normals = np.stack((_corner_array(faces[first], resolve), _corner_array(faces[second], resolve)), axis=1)
+    quads = np.flatnonzero(np.isfinite(normals).all(axis=(1, 2, 3)))
+    if not len(quads):
+        return faces
+    normals = normals[quads]
+    first, second, u, v, left, right = (x[quads] for x in (first, second, u, v, left, right))
+    alternate = np.stack((np.column_stack((left, u, right)), np.column_stack((right, v, left))), axis=1)
+    alt_normals = _corner_array(alternate.reshape(-1, 3), resolve).reshape(normals.shape)
+    shape = len(quads), 2
+    area, directions, quality, valid = _triangle_geometry(
+        placed[np.stack((faces[first], faces[second]), axis=1)].reshape(-1, 3, 3))
+    _, alt_directions, alt_quality, alt_valid = _triangle_geometry(placed[alternate].reshape(-1, 3, 3))
+    area, directions, alt_directions = (x.reshape(*shape, 3) for x in (area, directions, alt_directions))
+    quality, valid, alt_quality, alt_valid = (x.reshape(shape) for x in (quality, valid, alt_quality, alt_valid))
+    with np.errstate(invalid="ignore"):
+        possible = (alt_valid.all(axis=1) & np.isfinite(alt_normals).all(axis=(1, 2, 3))
+                    & (np.einsum("ijk,ik->ij", alt_directions, area.sum(axis=1)) > 0).all(axis=1))
+        difference = (np.einsum("ijk,ijlk->i", alt_directions, alt_normals)
+                      - np.einsum("ijk,ijlk->i", directions, normals)) / 6
+        better = np.where(abs(difference) > 1e-12, difference > 0,
+                          alt_quality.min(axis=1) > quality.min(axis=1) + 1e-12)
+    change = possible & (better | ~valid.all(axis=1))
+    faces[first[change]] = alternate[change, 0]
+    faces[second[change]] = alternate[change, 1]
+    return faces
+
+
+def _corner_array(faces, resolve):
+    return np.array([[vector or _MISSING for vector in resolve(tuple(face))] for face in faces.tolist()])
+
+
 def _directed_edges(face):
     return zip(face, face[1:] + face[:1])
 
@@ -62,55 +140,80 @@ def _triangle_geometry(vertices):
     with np.errstate(divide="ignore", invalid="ignore"):
         quality = 2 * np.sqrt(3) * areas / squared_lengths
         directions = area_vectors / areas[:, None]
-    valid = np.isfinite(quality) & (quality > 64 * np.finfo(float).eps)
+    valid = np.isfinite(quality) & (quality > _MIN_QUALITY)
     return area_vectors, directions, quality, valid
 
 
-def _source_normals(faces, refs, sizes, layers, source):
-    """Resolve source vectors independently for every face corner."""
-    normals = np.full((len(faces), 3, 3), np.nan)
-    for row, face in enumerate(faces):
-        corners = tuple(refs[index] for index in face)
-        (layer, start), (_, end) = next(
-            (a, b) for a, b in _directed_edges(corners) if a[0] == b[0]
-        )
-        if (start + 1) % sizes[layer] != end:
-            start = end
-        vectors = source(layers, (layer, start), corners)
-        if vectors is None:
-            continue
-        if len(vectors) != 3:
-            raise ValueError("Normal source must return three triangle corner entries")
-        for column, vector in enumerate(vectors):
-            if vector is None:
-                continue
+def _source_normals(face, refs, sizes, layers, source):
+    """Resolve one face's source vectors as unit normals, or None per corner."""
+    corners = tuple(refs[index] for index in face)
+    (layer, start), (_, end) = next(
+        (a, b) for a, b in _directed_edges(corners) if a[0] == b[0]
+    )
+    if (start + 1) % sizes[layer] != end:
+        start = end
+    vectors = source(layers, (layer, start), corners)
+    if vectors is None:
+        return None, None, None
+    if len(vectors) != 3:
+        raise ValueError("Normal source must return three triangle corner entries")
+    normals = []
+    for vector in vectors:
+        if vector is not None:
             vector = np.asarray(vector, dtype=float)
             if vector.shape != (3,) or not np.isfinite(vector).all() or not np.any(vector):
                 raise ValueError("Corner normals must be finite nonzero 3D vectors")
             scaled = vector / np.max(np.abs(vector))
-            normals[row, column] = scaled / np.linalg.norm(scaled)
-    return normals
+            vector = (scaled / np.linalg.norm(scaled)).tolist()
+        normals.append(vector)
+    return tuple(normals)
 
 
-def _prefer_diagonal(vertices, current, alternate, resolve):
-    area, directions, quality, valid = _triangle_geometry(vertices[np.asarray(current)])
-    _, alt_directions, alt_quality, alt_valid = _triangle_geometry(vertices[np.asarray(alternate)])
-    if not alt_valid.all() or np.any(alt_directions @ area.sum(axis=0) <= 0):
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _one_triangle(p, q, r):
+    """Match _triangle_geometry for one triangle without NumPy's call overhead."""
+    a = q[0] - p[0], q[1] - p[1], q[2] - p[2]
+    b = r[0] - q[0], r[1] - q[1], r[2] - q[2]
+    c = r[0] - p[0], r[1] - p[1], r[2] - p[2]
+    vector = a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]
+    area = math.sqrt(_dot(vector, vector))
+    lengths = _dot(a, a) + _dot(b, b) + _dot(c, c)
+    quality = 2 * math.sqrt(3) * area / lengths if lengths else math.nan
+    if not (math.isfinite(quality) and quality > _MIN_QUALITY):
+        return vector, None, quality
+    return vector, (vector[0] / area, vector[1] / area, vector[2] / area), quality
+
+
+def _prefer_diagonal(points, current, alternate, resolve):
+    # Without a source normal at every corner the edge is kept, whatever its shape.
+    normals = [resolve(face) for face in current]
+    if any(vector is None for face in normals for vector in face):
         return False
-    normals = resolve(current + alternate)
-    if not np.isfinite(normals).all():
+    first, second = (_one_triangle(*(points[i] for i in face)) for face in current)
+    area = [a + b for a, b in zip(first[0], second[0])]
+    changed = [_one_triangle(*(points[i] for i in face)) for face in alternate]
+    if any(direction is None or _dot(direction, area) <= 0 for _, direction, _ in changed):
         return False
-    if not valid.all():
+    alt_normals = [resolve(face) for face in alternate]
+    if any(vector is None for face in alt_normals for vector in face):
+        return False
+    if first[1] is None or second[1] is None:
         return True
-    agreement = np.mean(np.sum(directions[:, None] * normals[:2], axis=-1))
-    alt_agreement = np.mean(np.sum(alt_directions[:, None] * normals[2:], axis=-1))
-    difference = alt_agreement - agreement
+
+    def agreement(triangles, normals):
+        return sum(_dot(triangle[1], vector) for triangle, face in zip(triangles, normals)
+                   for vector in face) / 6
+
+    difference = agreement(changed, alt_normals) - agreement((first, second), normals)
     if abs(difference) > 1e-12:
         return difference > 0
-    return alt_quality.min() > quality.min() + 1e-12
+    return min(t[2] for t in changed) > min(first[2], second[2]) + 1e-12
 
 
-def _choose_diagonals(vertices, faces, edges, pins, refs, resolve):
+def _choose_diagonals(points, faces, edges, pins, refs, resolve):
     # Visit each original interior edge once, keeping adjacency current after a flip.
     for u, v in tuple(edges):
         if (u >= v or (u, v) in pins or refs[u][0] == refs[v][0]
@@ -122,7 +225,7 @@ def _choose_diagonals(vertices, faces, edges, pins, refs, resolve):
         if refs[a][0] == refs[b][0] or (a, b) in edges or (b, a) in edges:
             continue
         alternate = ((a, u, b), (b, v, a))
-        if _prefer_diagonal(vertices, current, alternate, resolve):
+        if _prefer_diagonal(points, current, alternate, resolve):
             for face in current:
                 for edge in _directed_edges(face):
                     del edges[edge]
@@ -168,6 +271,7 @@ def loft_rings(
     if boundaries is not None and len(boundaries) != len(rings):
         raise ValueError("Supply one boundary mapping per ring")
     vertices = np.concatenate(rings)
+    points = vertices.tolist() if corner_normals is not None else None
     offsets = np.cumsum([0, *sizes]).tolist()
     refs = [(layer, local) for layer, size in enumerate(sizes) for local in range(size)]
     faces = []
@@ -179,31 +283,33 @@ def loft_rings(
         if boundaries is not None:
             a, b = boundaries[i], boundaries[j]
             pairs = _ordered_boundaries(((a[key], b[key]) for key in a if key in b), sizes[i], sizes[j])
-        strip = None if pairs else _matching_strip(*args)
+        resolve = None
+        if corner_normals is not None:
+            resolve = cache(partial(_source_normals, refs=refs, sizes=sizes, layers=(i, j), source=corner_normals))
+        strip = _quad_strip(vertices, *args, pairs, reverse, resolve) if pairs else _matching_strip(*args)
+        batched = pairs and strip is not None
         if strip is None:
             try:
                 strip = [tuple(map(int, face)) for face in tesselate_between_paths(*args, boundaries=pairs)]
             except AssertionError as error:
                 raise ValueError("Cannot connect adjacent profile outlines") from error
-        a = tuple(range(offsets[i], offsets[i + 1]))
-        b = tuple(range(offsets[j], offsets[j + 1]))[::-1]
-        if reverse:
-            strip = [face[::-1] for face in strip]
-            a, b = a[::-1], b[::-1]
-        pins = {tuple(sorted((offsets[i] + u, offsets[j] + v))) for u, v in pairs}
-        edges = _strip_edges(strip, a, b, pins)
-
-        if corner_normals is not None:
-            def resolve(triangles):
-                return _source_normals(triangles, refs, sizes, (i, j), corner_normals)
-
-            _choose_diagonals(vertices, strip, edges, pins, refs, resolve)
-        _, directions, _, valid = _triangle_geometry(vertices[np.asarray(strip)])
+        if not batched:
+            a = tuple(range(offsets[i], offsets[i + 1]))
+            b = tuple(range(offsets[j], offsets[j + 1]))[::-1]
+            if reverse:
+                strip = [face[::-1] for face in strip]
+                a, b = a[::-1], b[::-1]
+            pins = {tuple(sorted((offsets[i] + u, offsets[j] + v))) for u, v in pairs}
+            edges = _strip_edges(strip, a, b, pins)
+            if resolve is not None:
+                _choose_diagonals(points, strip, edges, pins, refs, resolve)
+        strip = np.asarray(strip, dtype=np.intp)
+        _, directions, _, valid = _triangle_geometry(vertices[strip])
         if not valid.all():
             raise ValueError("Degenerate triangle in placed loft strip")
         if corner_normals is not None:
-            supplied = resolve(strip)
+            supplied = _corner_array(strip, resolve)
             normals.append(np.where(np.isfinite(supplied), supplied, directions[:, None]))
-        faces.extend(strip)
-    return LoftMesh(vertices, np.asarray(faces, dtype=np.intp),
+        faces.append(strip)
+    return LoftMesh(vertices, np.concatenate(faces),
                     np.concatenate(normals) if corner_normals is not None else None)

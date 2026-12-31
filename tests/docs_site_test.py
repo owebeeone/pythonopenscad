@@ -54,7 +54,7 @@ def test_pictures_have_their_models(site):
     pages = site / "pages"
     named = {m for f in pages.rglob("*.md") for m in re.findall(r'data-model="([^"]+)"', f.read_text(encoding="utf-8"))}
     assert named == {f"models/{f.name}" for f in (pages / "models").iterdir()}
-    assert len(named) == 19
+    assert len(named) == 23
     script = (pages / "view3d.js").read_text(encoding="utf-8")
     assert all((pages / name).exists() for name in re.findall(r"local\('([^']+)'\)", script))
 

@@ -117,6 +117,16 @@ class PathFactory(ABC):
         """Map stable feature names to addresses to pin between sampled layers."""
         return {}
 
+    def corners(self, r: float) -> Mapping[str, PathAddress]:
+        """Map names to the addresses of corners that begin or end along the sweep.
+
+        Where only one of two adjacent layers has a name, the other layer gets
+        a point beside that corner. Without it, the corner joins to the nearest
+        existing points, which can leave long thin triangles. Corners are not
+        pinned, so they may move past the features named by boundaries().
+        """
+        return {}
+
     def additional_samples(self, context: PathFactorySamplingContext) -> Iterable[float]:
         """Suggest additional parameters for the sweep settings."""
         return ()

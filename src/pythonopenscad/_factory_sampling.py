@@ -1,18 +1,46 @@
 """Choose render layers without changing a factory's required parameters."""
 
 from bisect import bisect_right
-from functools import cache, cached_property
+from functools import cache, cached_property, lru_cache
 from itertools import pairwise
 import math
 
 import numpy as np
 
-from ._profiled_extrude import _placements, _source_families
+from ._path_import._offset import piece_positions
+from ._profiled_extrude import _placements
 from .modifier import get_fragments_from_fn_fa_fs
 
 
 _MAX_DEPTH = 20
 _MAX_ADDED_LAYERS = 4096
+
+
+@lru_cache
+def _domain_probes(lo, hi):
+    return tuple(np.linspace(lo, hi, 5).tolist())
+
+
+class _TrackKeys:
+    """Names for the probe points of an outline: source span and parameter."""
+
+    def __init__(self, spans):
+        self.parameters = []
+        self.names = []
+        for key, domain, (lo, hi) in spans:
+            # Probe stable parameters in the original span domain,
+            # including trim endpoints when they still match.
+            values = (lo, *(t for t in _domain_probes(*domain) if lo < t < hi), hi)
+            self.parameters.append(values)
+            self.names.extend((key, t) for t in values)
+
+    @cached_property
+    def index(self):
+        return {name: i for i, name in enumerate(self.names)}
+
+
+# Successive layers usually keep the same spans, so they share one instance.
+_track_keys = lru_cache(maxsize=16)(_TrackKeys)
 
 
 class _Probe:
@@ -40,22 +68,17 @@ class _Probe:
 
     @cached_property
     def tracks(self):
-        if self.boundary is None:
-            return {}
-        family = _source_families(self.boundary.path)
-        tracks = {}
-        for ring in self.boundary.rings:
-            for piece in ring:
-                lo, hi = piece.t_range
-                key = family(piece.address(lo))
-                # Probe stable parameters in the original span domain,
-                # including trim endpoints when they still match.
-                domain = key[1:] if piece.source_id is not None else (0., 1.)
-                parameters = {lo, hi, *(t for t in np.linspace(*domain, 5) if lo < t < hi)}
-                for t in parameters:
-                    point = piece.frame(t).position
-                    tracks[key, t] = self.place(np.array([point.real, point.imag]))
-        return tracks
+        pieces = [piece for ring in self.boundary.rings for piece in ring]
+        spans = []
+        for piece in pieces:
+            if piece.source_id is None:
+                spans.append((piece.join_id, (0., 1.), piece.t_range))
+            else:
+                domain = piece._candidate.span.t_range
+                spans.append(((piece.source_id, *domain), domain, piece.t_range))
+        keys = _track_keys(tuple(spans))
+        points = piece_positions(pieces, keys.parameters)
+        return keys, self.place(np.column_stack((points.real, points.imag)))
 
 
 def _placed_deviation(first, probe, last, r_fraction):
@@ -64,14 +87,15 @@ def _placed_deviation(first, probe, last, r_fraction):
     # An apex is the common end of every track. If source correspondence
     # is unavailable, use the sampled section envelopes as an error proxy.
     regular = [layer.tracks for layer in (first, probe, last) if layer.boundary is not None]
-    shared = set.intersection(*(set(tracks) for tracks in regular)) if regular else set()
+    # Layers usually keep the same spans, so their points already line up.
+    aligned = len({id(keys) for keys, _ in regular}) == 1
+    shared = aligned or regular and tuple(set.intersection(*(set(keys.index) for keys, _ in regular)))
     if shared:
-        keys = tuple(shared)
-
         def points(layer):
             if layer.boundary is None:
                 return layer.corners[0]
-            return np.array([layer.tracks[key] for key in keys])
+            keys, points = layer.tracks
+            return points if aligned else points[[keys.index[name] for name in shared]]
 
         a, q, b = (points(layer) for layer in (first, probe, last))
     else:

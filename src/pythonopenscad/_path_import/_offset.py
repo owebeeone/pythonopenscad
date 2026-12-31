@@ -93,6 +93,16 @@ class Candidate:
         return self._evaluate_local(self.span._extent_parameters(t_range))[0]
 
     def frame(self, t):
+        curve = self.span.curve
+        if isinstance(curve, Line):
+            # Plain complex arithmetic avoids NumPy's cost for a single point.
+            u = float(self.span._local(t))
+            start, end = complex(curve.start), complex(curve.end)
+            tangent = end - start
+            tangent /= abs(tangent)
+            normal = -1j * self.direction * tangent
+            point = (1 - u) * start + u * end + self.distance * normal
+            return Frame(point, self.direction * tangent, normal)
         point, tangent, normal = self.evaluate(t)
         if self.distance:
             _, _, factor = self.evaluate(t, derivative=True)
@@ -104,6 +114,45 @@ class Candidate:
         source = self.identity if isinstance(self.identity, str) else None
         join = self.identity if isinstance(self.identity, JoinId) else None
         return BoundaryPiece(source, join, (a, b), self.direction, self)
+
+
+def piece_positions(pieces, parameters):
+    """Return the points of each piece at its own parameters, in one flat array.
+
+    Straight pieces are evaluated together, so outlines of many short lines
+    don't pay for a NumPy call per line.
+    """
+    counts = [len(values) for values in parameters]
+    t = np.array([value for values in parameters for value in values], dtype=float)
+    points = np.empty(len(t), dtype=complex)
+    straight = np.zeros(len(t), dtype=bool)
+    lines, line_counts = [], []
+    stop = 0
+    for piece, count in zip(pieces, counts):
+        first, stop = stop, stop + count
+        candidate = piece._candidate
+        curve = candidate.span.curve
+        if isinstance(curve, Line):
+            straight[first:stop] = True
+            lines.append((curve.start, curve.end, *candidate.span.t_range,
+                          candidate.distance * candidate.direction))
+            line_counts.append(count)
+            continue
+        points[first:stop] = candidate.evaluate(t[first:stop])[0]
+        if candidate.distance:
+            _, _, factor = candidate.evaluate(t[first:stop], derivative=True)
+            if np.any(factor <= 2e-12):
+                raise PathTopologyError("Offset frame is singular or reverses at this parameter")
+    if lines:
+        start, end, a, b, shift = np.repeat(np.array(lines, dtype=complex), line_counts, axis=0).T
+        a, b = a.real, b.real
+        u = (t[straight] - a) / (b - a)
+        values = (1 - u) * start + u * end
+        if shift.any():
+            vector = end - start
+            values += shift.real * (-1j * vector / abs(vector))
+        points[straight] = values
+    return points
 
 
 def _candidates(path, distance):

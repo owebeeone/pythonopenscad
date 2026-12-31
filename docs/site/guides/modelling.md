@@ -184,12 +184,26 @@ x -20..20  y -20..20  z 0..50  volume 52234.6 mm^3  pieces 1
   where the shape needs them.
 - Every layer must have the same named pieces, in the same order. A feature that appears
   partway up is there from the start, with no height yet.
-- `derivative` says how fast each point moves. It makes the shading exact, and doesn't
-  change the shape. The method is required, but it can return `None`, which shades from the
-  triangles instead.
+- `derivative` says how fast each point moves. It makes the shading exact, and
+  chooses how the surface is split into triangles between layers. The method is required, but
+  it can return `None`, which gives flat shading.
 - The outline can follow any formula, so one factory can combine a curved silhouette with a
-  surface pattern. Many short lines make a detailed pattern, but are slow: 600 lines and 240
-  layers take a few minutes. Try a new shape with a quarter of the lines and layers first.
+  surface pattern. Many short lines and layers make a detailed pattern, but take longer. Try a
+  new shape with a quarter of the layers first.
+
+When edges cross the layers at a slant, meet, or stop partway up, the library needs to know
+which points belong together. The [net vase](../examples/net_vase.md) does all of this:
+
+1. Put points where the outline turns, and close together on curves. Use only as many as each
+   layer needs. The number may change from layer to layer.
+2. Name each line for what it is, such as the two corners it joins. The library treats the
+   same name on two layers as the same line, so a number that counts round the outline is
+   wrong once the points change.
+3. Name the edges that carry on from layer to layer in `boundaries(r)`. This keeps them
+   straight.
+4. List the corners that begin or end partway up, such as where two ribs meet, in
+   `corners(r)`. This prevents long thin triangles beside them.
+5. Use layers close enough together for the steepest detail. The net vase uses 0.35 mm.
 
 See [exact curves](curves.md#vary-an-outline-with-a-pathfactory) for holes, points at the
 ends, and sweeps around an axis. Two simpler cases don't need a factory: a round part is a

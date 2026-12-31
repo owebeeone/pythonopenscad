@@ -336,7 +336,10 @@ class BoundaryPiece:
         else:
             if not math.isfinite(tolerance) or tolerance <= 0:
                 raise ValueError("tolerance must be finite and positive")
-            parameters = trace(self._candidate, self.traversal_range, tolerance)[0]
+            if isinstance(self._candidate.span.curve, Line):
+                parameters = self.traversal_range
+            else:
+                parameters = trace(self._candidate, self.traversal_range, tolerance)[0]
         return tuple(BoundarySample(self.address(t), self.frame(t)) for t in parameters)
 
 
@@ -390,8 +393,18 @@ class OffsetBoundary:
 
     def bounds(self) -> Bounds | None:
         """Return ((min_x, min_y), (max_x, max_y)), or None for an empty boundary."""
-        return xy_bounds(piece._candidate.extent_points(piece.t_range)
-                         for ring in self.rings for piece in ring)
+        from ._offset import piece_positions
+
+        lines, batches = [], []
+        for ring in self.rings:
+            for piece in ring:
+                if isinstance(piece._candidate.span.curve, Line):
+                    lines.append(piece)
+                else:
+                    batches.append(piece._candidate.extent_points(piece.t_range))
+        if lines:
+            batches.append(piece_positions(lines, [piece.t_range for piece in lines]))
+        return xy_bounds(batches)
 
     def sample(self, tolerance=None, *, fn=None, fa=None, fs=None) -> tuple[tuple[tuple[BoundarySample, ...], ...], ...]:
         """Return rings of sampled pieces, including both addresses at each corner."""

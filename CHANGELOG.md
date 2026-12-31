@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 - Add `model.measure()`, which returns the bounds, size, center, volume or area
   and number of separate pieces of a 2D or 3D model, with the same for each
@@ -22,9 +22,13 @@
 - Fix `Polyhedron` with faces wound clockwise from outside, as OpenSCAD requires.
   Direct rendering made such solids inside out, with a negative volume. Faces
   wound the other way still work.
+- Build `PathFactory` extrusions about three to seven times faster, with the
+  same shapes. Outlines of many short lines gain the most.
+- Add `PathFactory.corners(r)`, which lists the corners that begin or end partway
+  along a sweep. The surface beside them no longer has long thin triangles.
 - Correct the documented order of `Rotate` angles: x, y, then z.
 - Remove a PyOpenGL warning when the package is used.
-- Add 17 realistic example parts in `pythonopenscad.examples.parts`, and include
+- Add 21 realistic example parts in `pythonopenscad.examples.parts`, and include
   the import and path examples in the package.
 - Store part names in 3MF files, as in GLB. This requires
   `anchorscad-3mf` 0.4.2.

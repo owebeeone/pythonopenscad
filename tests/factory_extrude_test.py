@@ -290,6 +290,100 @@ def test_factory_rejects_features_that_change_cyclic_order():
         p.Linear_Extrude(path=Scrambled()).dumps()
 
 
+class Notched(PathFactory):
+    """A box whose right side has a V notch from one parameter to another."""
+
+    def __init__(self, extent, begin, end, listed=True, schedule=(0., .5, 1.)):
+        self.extent, self.begin, self.end = extent, begin, end
+        self.listed, self.schedule = listed, schedule
+
+    def samples(self):
+        return self.schedule
+
+    def notched(self, r):
+        return self.begin <= r <= self.end
+
+    def layer(self, r):
+        side = ({"low": 10 + 0j, "in": 10 + 3j, "out": 9 + 5j, "high": 10 + 7j}
+                if self.notched(r) else {"right": 10 + 0j})
+        starts = {"bottom": 4 + 0j, **side, "top": 10 + 10j, "left": 4 + 10j}
+        points = list(starts.values())
+        edges = tuple(SourceSegment.from_curve(name, Line(a, b))
+                      for name, a, b in zip(starts, points, points[1:] + points[:1]))
+        return PathFactoryLayer(self.extent * r, Path((Contour(edges),)))
+
+    def derivative(self, r, address):
+        return None
+
+    def corners(self, r):
+        return {"tip": SourceAddress("out", 0.)} if self.listed and self.notched(r) else {}
+
+
+@pytest.mark.parametrize("begin, end, beside", [
+    (.4, 1., [0.]), (0., .6, [8.]), (.4, .6, [0., 8.]), (0., 1., []),
+])
+def test_corner_that_begins_or_ends_adds_a_point_to_the_adjacent_layer(begin, end, beside):
+    solid, corners = _render(p.Linear_Extrude(path=Notched(8., begin, end)))
+    vertices = np.unique(corners[..., :3].reshape(-1, 3).round(9), axis=0)
+    added = vertices[np.all(np.isclose(vertices[:, :2], [10., 5.]), axis=1)]
+    np.testing.assert_allclose(added[:, 2], beside)
+    # Points stay on the layers.
+    assert set(vertices[:, 2]) == {0., 4., 8.}
+    assert solid.genus() == 0
+
+
+def test_unlisted_corners_leave_the_mesh_unchanged():
+    class Default(Notched):
+        corners = PathFactory.corners
+
+    default, unlisted = (_render(p.Linear_Extrude(path=factory))[1]
+                         for factory in (Default(8., .4, .6), Notched(8., .4, .6, listed=False)))
+    np.testing.assert_array_equal(default, unlisted)
+    assert not np.any(np.all(np.isclose(default[..., :2], [10., 5.]), axis=-1))
+
+
+@pytest.mark.parametrize("extent", [120., 360., -360.])
+def test_rotational_corner_adds_points_away_from_the_seam(extent):
+    schedule = tuple(i / 48 for i in range(49))
+
+    def beside(factory):
+        solid, corners = _render(p.Rotate_Extrude(path=factory))
+        assert solid.genus() == (abs(extent) == 360.)
+        xyz = np.unique(corners[..., :3].reshape(-1, 3).round(9), axis=0)
+        xyz = xyz[np.isclose(np.hypot(xyz[:, 0], xyz[:, 1]), 10.) & np.isclose(xyz[:, 2], 5.)]
+        angles = np.degrees(np.arctan2(xyz[:, 1], xyz[:, 0])) * math.copysign(1., extent)
+        return sorted((angles % 360. * 48 / abs(extent)).round(6))
+
+    assert beside(Notched(extent, .4, .6, schedule=schedule)) == [19., 29.]
+    # The layers next to a full turn's seam must stay identical.
+    at_start = beside(Notched(extent, .01, .1, schedule=schedule))
+    assert at_start == ([5.] if abs(extent) == 360. else [0., 5.])
+
+
+def test_corner_stays_between_pinned_features():
+    class Pinned(Notched):
+        def boundaries(self, r):
+            return {"low": SourceAddress("bottom", 1.), "high": SourceAddress("top", 0.)}
+
+    _, corners = _render(p.Linear_Extrude(path=Pinned(8., .4, 1.)))
+    assert np.any(np.all(np.isclose(corners[..., :3], [10., 5., 0.]), axis=-1))
+
+
+@pytest.mark.parametrize("selected, error, message", [
+    ({"tip": SourceAddress("unknown", 0.)}, ValueError, "Unknown PathFactory address"),
+    ({"": SourceAddress("bottom", 0.)}, ValueError, "corner names must be nonempty"),
+    ({"tip": 3}, ValueError, "Invalid PathFactory address"),
+    ([], TypeError, "corners must map corner names"),
+])
+def test_invalid_corners(selected, error, message):
+    class Invalid(Notched):
+        def corners(self, r):
+            return selected
+
+    with pytest.raises(error, match=message):
+        p.Linear_Extrude(path=Invalid(8., .4, 1.)).dumps()
+
+
 @pytest.mark.parametrize("rotational", [False, True])
 def test_factory_scad_readback_matches_direct_solid(tmp_path, rotational):
     openscad = shutil.which("openscad")

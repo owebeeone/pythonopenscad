@@ -9,10 +9,10 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1] / "src/pythonopenscad"
 # Digest the selected files in Git path order, independent of gzip metadata.
 PINS = {
-    "path": ("_path_import", "v0.1.0", "3462c078b74643f6704788175b9e87f25e65fd99",
-             "0724448f181d82959609d288259fa068b1f2d12de81bf4bed4053a0c83849a18"),
-    "lofter": ("_lofter", "v0.1.0", "ebeb95eb03995e474eccd7bf78510a87d27b7aa0",
-               "e0e06133b021b521c01ad33336dc1a34cc3590854c68eeb55e7770ad432bac43"),
+    "path": ("_path_import", "v0.1.1", "778be87ae36ee284d79177c8124282438a772d2a",
+             "9baa4f5c84093ce6b367b2a965619ae19cde99715ec55f806bb245b77407509c"),
+    "lofter": ("_lofter", "v0.1.1", "47a75b27a3c0335e49522c105925b05a95113d64",
+               "703914ae7e2ab3f9f00ebaaf82ce89919a89668ed7ab85f32c78acce67814e6d"),
 }
 
 

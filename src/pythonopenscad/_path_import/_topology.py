@@ -53,6 +53,45 @@ def edge_pairs(records, precision):
         active.append((x0, x1, y0, y1, 0, edge))
 
 
+def _uncertain_pairs(starts, ends, groups, precision):
+    """Return chords that may touch, except neighbors that only share a vertex.
+
+    Closed rings are stored one after another in edge order. This is
+    edge_pairs in batches, so simple outlines need no work per pair.
+    """
+    vectors = ends - starts
+    lengths = abs(vectors)
+    if np.any(lengths <= precision):
+        raise PathTopologyError("A topology chord is below positional precision")
+    following = np.arange(1, len(starts) + 1)
+    last = np.flatnonzero(np.diff(groups, append=-1))
+    following[last] = np.r_[0, last[:-1] + 1]
+    # Chords that turn at a shared vertex meet only there.
+    parallel = abs(cross(vectors, vectors[following])) <= 2e-14 * lengths * lengths[following]
+
+    x0, x1 = np.minimum(starts.real, ends.real), np.maximum(starts.real, ends.real)
+    y0, y1 = np.minimum(starts.imag, ends.imag), np.maximum(starts.imag, ends.imag)
+    order = np.argsort(x0, kind="stable")
+    counts = np.searchsorted(x0[order], x1[order] + precision, side="right") - np.arange(1, len(order) + 1)
+    totals = np.cumsum(counts)
+    pairs = []
+    begin = 0
+    while begin < len(order):
+        # Bound memory when many chords share the same X range.
+        done = totals[begin - 1] if begin else 0
+        end = max(begin + 1, int(np.searchsorted(totals, done + 1_000_000, side="right")))
+        size = counts[begin:end]
+        left = np.repeat(np.arange(begin, end), size)
+        right = left + 1 + np.arange(len(left)) - np.repeat(np.cumsum(size) - size, size)
+        i, j = order[left], order[right]
+        near = (y0[i] <= y1[j] + precision) & (y0[j] <= y1[i] + precision)
+        i, j = i[near], j[near]
+        turning = (following[i] == j) & ~parallel[i] | (following[j] == i) & ~parallel[j]
+        pairs.extend(zip(i[~turning].tolist(), j[~turning].tolist()))
+        begin = end
+    return pairs
+
+
 def _chord_fraction(value, length, precision):
     if abs(value) * length <= precision:
         return 0.
@@ -137,6 +176,9 @@ def source_region(path):
             for span in segment.spans:
                 curve = span.curve
                 native = curve._native
+                if isinstance(curve, Line):
+                    ring.append((complex(curve.start), complex(curve.end)))
+                    continue
                 has_curves |= not isinstance(native, Line)
                 # A rigid rotation preserves the native chord-error bound.
                 parameters = np.r_[0., _curve_parameters(
@@ -145,10 +187,10 @@ def source_region(path):
                 if not isinstance(native, Line) and len(parameters) < 5:
                     parameters = np.linspace(0., 1., 5)
                 points, _ = curve._sample(parameters, False)
-                ring.append(points)
+                ring.append(points.tolist())
         rings.append(ring)
 
-    scale = max((float(max(abs(points))) for ring in rings for points in ring), default=0.)
+    scale = max((max(map(abs, points)) for ring in rings for points in ring), default=0.)
     precision = _positional_precision(path.tolerance, scale)
 
     polygons = []
@@ -158,15 +200,24 @@ def source_region(path):
         for previous, current in zip(ring[-1:] + ring[:-1], ring):
             if abs(previous[-1] - current[0]) > precision:
                 raise PathTopologyError("Source contour spans must form a closed chain")
-        points = np.concatenate([*(points[:-1] for points in ring), ring[0][:1]])
-        area = sum(cross(points[:-1] - points[0], points[1:] - points[0]))
+        points = np.array([p for points in ring for p in points[:-1]] + [ring[0][0]])
+        area = np.sum(cross(points[:-1] - points[0], points[1:] - points[0]))
         if len(points) < 4 or abs(area) <= precision**2:
             raise PathTopologyError("Source contour has no resolved enclosed area")
         polygons.append(points)
         signs.append(1 if area > 0 else -1)
-        records.extend(edges(index, range(len(points)), points))
+        records.append(points)
 
-    for first, second in edge_pairs(records, precision):
+    uncertain = ()
+    if records:
+        uncertain = _uncertain_pairs(
+            np.concatenate([points[:-1] for points in records]),
+            np.concatenate([points[1:] for points in records]),
+            np.repeat(np.arange(len(records)), [len(points) - 1 for points in records]), precision)
+    if uncertain:
+        records = [edge for index, points in enumerate(records)
+                   for edge in edges(index, range(len(points)), points.tolist())]
+    for first, second in ((records[i], records[j]) for i, j in uncertain):
         contact = chord_contact(first, second, precision)
         if contact is None:
             continue
@@ -201,8 +252,7 @@ def source_region(path):
 def trace(candidate, t_range, tolerance):
     """Trace a curve using quarter-chord probes over dyadic subdivisions."""
     start, end = t_range
-    count = 1 if candidate.linear else 16
-    parameters = np.linspace(start, end, count + 1)
+    parameters = np.array([start, end]) if candidate.linear else np.linspace(start, end, 17)
     points = candidate.values(parameters)
     if not np.isfinite(points).all():
         raise PathTopologyError("A boundary curve exceeds positional range")

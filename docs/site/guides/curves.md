@@ -176,6 +176,14 @@ tangents, so they can have different normals at the same point.
   Other regions use the Lofter's geometry matching. Direct wall normals use
   exact derivatives at fixed addresses where available and face normals for
   corners without justified correspondence or derivatives.
+- Name an edge in `boundaries(r)` when it continues from layer to layer, so
+  that it stays straight. List a corner in `corners(r)` when it begins or ends
+  partway, such as the tip of a notch or the place where two ribs meet. Return
+  each corner only at the parameters where it exists. If one of two adjacent
+  layers lacks it, that layer gets a point beside it. Otherwise the corner
+  joins to the nearest existing points, which can leave long thin triangles.
+  Listing edges in `corners(r)` adds points that they don't need. In a full
+  turn, the seam layers get no added points.
 - A factory's `samples()` declares required sections. In a linear sweep,
   explicit `slices` adds uniformly spaced normalized layers. Center, twist,
   and taper use physical height. Factory rotation requires all profiles
@@ -192,8 +200,8 @@ extra normalized parameters. `PathFactorySamplingContext` carries the signed
 `scale`, requested `slices`, the world-space `tolerance`, and effective
 `fn`, `fa`, and `fs`. The factory's required and extra parameters and the
 explicit slice grid are all retained. `layer(r)` is evaluated at additional
-probe parameters, and `boundaries(r)` is evaluated for each rendered regular
-section. The context also carries `path_fn`, `path_fa`, and `path_fs` for
+probe parameters. `boundaries(r)` and `corners(r)` are evaluated for each
+rendered regular section. The context also carries `path_fn`, `path_fa`, and `path_fs` for
 outline sampling, independently of the sweep settings.
 
 Python OpenSCAD bisects intervals when the physical angular step is too

@@ -132,6 +132,8 @@ def _ellipse_projection_roots(ellipse, target, lo, hi):
 
 def extent_parameters(curve, lo, hi):
     """Local endpoints and interior parameters needed for XY extrema."""
+    if isinstance(curve, Line):
+        return np.asarray([lo, hi])
     ellipse = getattr(curve, "ellipse", None)
     if ellipse is not None:
         roots = (*_ellipse_projection_roots(ellipse, 1, lo, hi),
@@ -199,6 +201,13 @@ def validate_curve(curve):
     if isinstance(curve, _RotatedCurve):
         if not all(math.isfinite(abs(p)) for p in (curve.start, curve.end)):
             raise ValueError("Rotated curve coordinates must be finite")
+        return
+
+    if isinstance(curve, Line):
+        if not (math.isfinite(abs(curve.start)) and math.isfinite(abs(curve.end))):
+            raise ValueError("A curve needs at least two finite control points")
+        if not 0 < abs(curve.end - curve.start) < math.inf:
+            raise ValueError("A source curve has an undefined tangent")
         return
 
     points, weights = controls(curve)

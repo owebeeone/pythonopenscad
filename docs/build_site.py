@@ -203,7 +203,7 @@ def build_reference():
     curves = ("Line", "EllipticalArc", "Arc", "QuadraticBezier", "CubicBezier", "SourceSegment", "Contour", "Path",
               "PathFactory", "PathFactoryLayer", "PathFactoryApex", "SourceAddress")
     methods = {"SourceSegment": ("from_curve",), "Path": ("offset", "rotated", "frame"),
-               "PathFactory": ("samples", "layer", "derivative", "boundaries")}
+               "PathFactory": ("samples", "layer", "derivative", "boundaries", "corners")}
     methods = {k: tuple(m for m in v if hasattr(getattr(path, k), m)) for k, v in methods.items()}
     write("reference/paths.md", "# Exact paths\n\n" + prose(path.__doc__) + "\n\n"
           + "".join(api_entry(n, getattr(path, n), methods.get(n, ())) for n in curves)

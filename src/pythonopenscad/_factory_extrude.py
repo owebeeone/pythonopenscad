@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from itertools import pairwise
+from itertools import pairwise, product
 import math
 
 import numpy as np
@@ -59,6 +59,7 @@ class _Section:
     bounds: tuple
     rings: dict
     features: dict
+    corners: dict
     family: object
     precision: float
 
@@ -80,7 +81,7 @@ def _find_address(rings, family, address):
     return matches[0][0], [piece for _, piece in matches]
 
 
-def _section(sample, selected, tolerance_scale, path_sampling):
+def _section(sample, selected, corners, tolerance_scale, path_sampling):
     boundary = sample.boundary
     bounds = sample.bounds
     family = _source_families(boundary.path)
@@ -105,21 +106,26 @@ def _section(sample, selected, tolerance_scale, path_sampling):
         raise ValueError("PathFactory layers with multiple rings require contour names")
 
     rings = {identified[i]: ring for i, ring in rings.items()}
-    if not isinstance(selected, Mapping):
-        raise TypeError("PathFactory boundaries must map feature names to analytic addresses")
-    features = {name: {} for name in rings}
-    for name, address in selected.items():
-        if not isinstance(name, str) or not name:
-            raise ValueError("PathFactory feature names must be nonempty strings")
-        key, pieces = _find_address(rings, family, address)
-        addresses = set()
-        for piece in pieces:
-            piece.parameters.add(address.t)
-            addresses.add(piece.piece.address(address.t))
-        features[key][name] = addresses
+    def locate(selected, method, kind):
+        if not isinstance(selected, Mapping):
+            raise TypeError(f"PathFactory {method} must map {kind} names to analytic addresses")
+        located = {name: {} for name in rings}
+        for name, address in selected.items():
+            if not isinstance(name, str) or not name:
+                raise ValueError(f"PathFactory {kind} names must be nonempty strings")
+            key, pieces = _find_address(rings, family, address)
+            addresses = set()
+            for piece in pieces:
+                piece.parameters.add(address.t)
+                addresses.add(piece.piece.address(address.t))
+            located[key][name] = addresses
+        return located
+
+    features = locate(selected, "boundaries", "feature")
+    corners = locate(corners, "corners", "corner")
     scale = max(abs(x) for corner in bounds for x in corner)
     precision = max(tol * 1e-6, 64 * math.ulp(scale))
-    return _Section(bounds, rings, features, family, precision)
+    return _Section(bounds, rings, features, corners, family, precision)
 
 
 def _align_samples(left, right, original=None):
@@ -140,15 +146,20 @@ def _align_samples(left, right, original=None):
             b.parameters.update(shared)
 
 
+def _vertices(ring, selected, kind):
+    found = {}
+    for name, addresses in selected.items():
+        vertices = [i for i, incident in enumerate(ring.incident) if incident.keys() & addresses]
+        if len(vertices) != 1:
+            raise ValueError(f"PathFactory {kind} {name!r} must identify one retained vertex")
+        found[name] = vertices[0]
+    return found
+
+
 def _ring_samples(section, key):
     ring = _Ring.from_samples([piece.samples() for piece in section.rings[key]],
                               section.precision, section.family)
-    named = {}
-    for name, addresses in section.features[key].items():
-        vertices = [i for i, incident in enumerate(ring.incident) if incident.keys() & addresses]
-        if len(vertices) != 1:
-            raise ValueError(f"PathFactory feature {name!r} must identify one retained vertex")
-        named[name] = vertices[0]
+    named = _vertices(ring, section.features[key], "feature")
     if len(set(named.values())) != len(named):
         raise ValueError("PathFactory features must select distinct vertices on a ring")
     return ring, named
@@ -184,6 +195,52 @@ def _pins(left, right, left_named, right_named):
             pins.append((x, y))
             last[index] = x, y
     return [((x + anchor[0]) % sizes[0], (y + anchor[1]) % sizes[1]) for x, y in pins]
+
+
+def _add_missing_corners(regular, ring_data, names, seam):
+    """Add a point beside each corner that only an adjacent layer has.
+
+    A corner that begins or ends between two layers would otherwise join to
+    the nearest existing vertices, which can be far along the outline.
+    """
+    corners = {i: {name: _vertices(ring_data[i][name][0], section.corners[name], "corner") for name in names}
+               for i, section in regular.items()}
+    changed = set()
+    for pair in pairwise(regular):
+        for (i, j), name in product((pair, pair[::-1]), names):
+            if i in seam:
+                continue
+            ring, named = ring_data[i][name]
+            other, other_named = ring_data[j][name]
+            shared = sorted((other_named[feature], vertex) for feature, vertex in named.items()
+                            if feature in other_named)
+            for corner in sorted(corners[j][name].keys() - corners[i][name].keys()):
+                if _add_beside(regular[i], ring, other.outline, corners[j][name][corner], shared):
+                    changed.add((i, name))
+    for i, name in changed:
+        ring_data[i][name] = _ring_samples(regular[i], name)
+
+
+def _add_beside(section, ring, other, vertex, shared):
+    size = len(ring.outline)
+    starts = np.arange(size)
+    if shared:
+        # Stay between the features that both layers pin, to keep their order.
+        k = bisect_right(shared, (vertex, size))
+        begin, end = shared[k - 1][1], shared[k % len(shared)][1]
+        starts = (begin + np.arange((end - begin) % size or size)) % size
+    a = ring.outline[starts]
+    sides = ring.outline[(starts + 1) % size] - a
+    fractions = np.clip(np.sum((other[vertex] - a) * sides, axis=1) / np.sum(sides**2, axis=1), 0., 1.)
+    nearest = np.argmin(np.linalg.norm(a + fractions[:, None] * sides - other[vertex], axis=1))
+    fraction = float(fractions[nearest])
+    if not .01 < fraction < .99:
+        return False  # an existing vertex already serves
+    first, last = (sample.address for sample in ring.edges[int(starts[nearest])])
+    t = first.t + fraction * (last.t - first.t)
+    for piece in _find_address(section.rings, section.family, replace(first, t=t))[1]:
+        piece.parameters.add(t)
+    return True
 
 
 def _check_seam(first, last, first_named, last_named, precision):
@@ -248,7 +305,8 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
     )
     apexes = {i: sample.layer.point for i, sample in enumerate(samples) if sample.boundary is None}
     loop = rotational and abs(extent) == 360.
-    regular = {i: _section(sample, factory.boundaries(parameters[i]), max(1., *factors), path_sampling)
+    regular = {i: _section(sample, factory.boundaries(parameters[i]), factory.corners(parameters[i]),
+                           max(1., *factors), path_sampling)
                for i, sample in enumerate(samples) if i not in apexes}
     first_index = next(iter(regular))
     names = regular[first_index].rings.keys()
@@ -279,6 +337,8 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
             _align_samples(regular[0].rings[name], regular[len(samples) - 1].rings[name])
     ring_data = {i: {name: _ring_samples(section, name) for name in names}
                  for i, section in regular.items()}
+    # Both sides of a full turn's seam must keep the same samples.
+    _add_missing_corners(regular, ring_data, names, {0, len(samples) - 1} if loop else ())
     seam_shifts = {}
     if loop:
         for name in names:
@@ -322,7 +382,14 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
         length = np.linalg.norm(normal)
         return normal if math.isfinite(length) and length > 0 else None
 
+    # Without any derivative, skip the search for matching frames per corner.
+    flat = all(factory.derivative(parameters[i], address) is None
+               for i, rings in ring_data.items() for ring, _ in rings.values()
+               for frames in ring.incident for address in frames)
+
     def corner_normals(name, pair, edge, corners):
+        if flat:
+            return None
         if loop and pair[1] == 0:
             # The seam shares positions. Its closing strip uses the r=1
             # addresses and derivatives, which can differ from the r=0 side.
