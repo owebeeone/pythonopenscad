@@ -204,6 +204,9 @@ which points belong together. The [net vase](../examples/net_vase.md) does all o
 4. List the corners that begin or end partway up, such as where two ribs meet, in
    `corners(r)`. This prevents long thin triangles beside them.
 5. Use layers close enough together for the steepest detail. The net vase uses 0.35 mm.
+6. Print `Linear_Extrude(path=...).factory_deviations(tolerance=0.1)`. It lists where the
+   triangles are too far from your outlines. See
+   [check a factory extrusion](curves.md#check-a-factory-extrusion).
 
 See [exact curves](curves.md#vary-an-outline-with-a-pathfactory) for holes, points at the
 ends, and sweeps around an axis. Two simpler cases don't need a factory: a round part is a

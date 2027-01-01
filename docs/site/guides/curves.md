@@ -272,6 +272,80 @@ degenerate limits use the face normal. Direct rendering and GLB retain
 separate corner normals at the shared point. SCAD export uses the same
 geometric vertex and the same triangle fan.
 
+### Check a factory extrusion
+
+The library draws straight triangles between layers. `factory_deviations()` measures how far
+those triangles are from your outlines, so you don't have to look for bad ones:
+
+```python
+import math
+from pythonopenscad import Linear_Extrude
+from pythonopenscad.path import Contour, Line, Path, PathFactory, PathFactoryLayer, SourceSegment
+
+
+class Barrel(PathFactory):
+    """A square post that is wider in the middle."""
+
+    def __init__(self, tolerance):
+        self.tolerance = tolerance
+
+    def samples(self):
+        return 0, 1
+
+    def layer(self, r):
+        half = 10 + 4 * math.sin(math.pi * r)
+        points = [half * turn for turn in (-1 - 1j, 1 - 1j, 1 + 1j, -1 + 1j)]
+        edges = [SourceSegment.from_curve(name, Line(a, b)) for name, a, b in
+                 zip(("front", "right", "back", "left"), points, points[1:] + points[:1])]
+        return PathFactoryLayer(30 * r, Path((Contour(tuple(edges)),), tolerance=self.tolerance))
+
+    def derivative(self, r, address):
+        return None
+
+
+rough = Linear_Extrude(path=Barrel(tolerance=2))
+smooth = Linear_Extrude(path=Barrel(tolerance=0.1))
+print(rough.factory_deviations(tolerance=0.5))
+print(smooth.factory_deviations(tolerance=0.5))
+```
+
+```text
+2 deviations over 0.5 mm, 3 layers
+1.17 mm missing at r=0.25, position 7.5, point (-12.00, -12.00, 7.50), contour 'outline', segment 'front' t=0
+  between r=0 and r=0.5, in the triangle
+    r=0 segment 'front' t=0 = segment 'left' t=1 (unnamed)
+    r=0 segment 'front' t=1 = segment 'right' t=0 (unnamed)
+    r=0.5 segment 'front' t=0 = segment 'left' t=1 (unnamed)
+1.17 mm missing at r=0.75, position 22.5, point (-12.00, -12.00, 22.50), contour 'outline', segment 'front' t=0
+  between r=0.5 and r=1, in the triangle
+    r=0.5 segment 'front' t=0 = segment 'left' t=1 (unnamed)
+    r=0.5 segment 'front' t=1 = segment 'right' t=0 (unnamed)
+    r=1 segment 'front' t=0 = segment 'left' t=1 (unnamed)
+No deviations over 0.5 mm, 11 layers
+```
+
+It cuts the sides a quarter, half and three quarters of the way between each pair of layers,
+and compares each cut with `layer(r)` in both directions. Each entry is the worst place on one
+contour between two layers. It gives the distance in millimetres, whether the model has excess
+or missing material, and the place as `r`, a point on the model, and the address on your
+outline. The corners of the triangle there show which layers and segments it joins, and their
+names from `boundaries()` and `corners()`.
+
+Look at an entry to choose what to change:
+
+- To add a layer, put an `r` inside `between` in `samples()`. A smaller `tolerance` on the
+  `Path` also lets the library add layers, as above.
+- If an edge carries on through both layers but the triangle joins it to something else, name
+  it in `boundaries()`.
+- If a corner exists on only one of the two layers, list it in `corners()`.
+- If both layers are right but too coarse along a curve, add points or set `path_fn`,
+  `path_fa` or `path_fs`.
+
+Then run it again, because each pair of layers reports only its worst place. An empty report
+means that no cut was over the tolerance. It does not prove the whole surface, and the ends,
+flat ledges, wall thickness and printability are not checked. The factory must not start or
+end at an apex. The check builds the extrusion first, so it takes about twice as long.
+
 ### Vary an outline's offset along an extrusion
 
 Add `profile=ExtrusionProfile(...)` alongside `path=` to vary an outline's

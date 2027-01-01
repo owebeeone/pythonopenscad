@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add `factory_deviations(tolerance=0.1)` to `Linear_Extrude` and `Rotate_Extrude`.
+  It reports where the sides of a `PathFactory` extrusion are too far from the
+  factory's own outlines between layers, as places on the model and the factory.
+
 ## 3.1.0
 
 - Add `model.measure()`, which returns the bounds, size, center, volume or area

@@ -207,7 +207,9 @@ def build_reference():
     methods = {k: tuple(m for m in v if hasattr(getattr(path, k), m)) for k, v in methods.items()}
     write("reference/paths.md", "# Exact paths\n\n" + prose(path.__doc__) + "\n\n"
           + "".join(api_entry(n, getattr(path, n), methods.get(n, ())) for n in curves)
-          + api_entry("ExtrusionProfile", p.ExtrusionProfile))
+          + api_entry("ExtrusionProfile", p.ExtrusionProfile)
+          + api_entry("Linear_Extrude.factory_deviations", p.Linear_Extrude.factory_deviations)
+          + "".join(api_entry(c.__name__, c) for c in (p.DeviationReport, p.Deviation, p.MeshCorner, p.SweepSampling)))
     write("reference/index.md", "# Reference\n\nEvery shape and operation. The names in the third column are "
           "OpenSCAD's, and also work in Python.\n\n| Class | Short form | OpenSCAD | |\n| --- | --- | --- | --- |\n"
           + "\n".join(rows) + "\n\nAlso see [files and measuring](output.md), "
@@ -285,7 +287,8 @@ CONTENTS = {
     "guides/files": "STL, 3MF, GLB, PNG and JSON, faster batches, pictures of other sides",
     "guides/materials": "several materials, parts or labelled components in one file",
     "guides/importing": "SVG, DXF, STL, 3MF, GLB and height maps",
-    "guides/curves": "exact arcs and splines, offsets, profiled sweeps, and every detail of path factories",
+    "guides/curves": "exact arcs and splines, offsets, profiled sweeps, and every detail of path factories, "
+                     "including checking the surface with factory_deviations()",
     "guides/viewer": "interactive window and command line",
     "guides/openscad": "`.scad` output, OpenSCAD equivalents, `$fn`",
     "reference/index": "every class with its short form",

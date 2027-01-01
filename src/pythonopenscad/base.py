@@ -57,7 +57,7 @@ from pythonopenscad._extrusion_profile import (
     ExtrusionProfile, _DefaultExtent, extrusion_extent, open_profile, positive_sampling_limit, positive_subdivisions,
     resolve_extent,
 )
-from pythonopenscad._factory_extrude import factory_extent, factory_sweep
+from pythonopenscad._factory_extrude import factory_extent, factory_loft, factory_sweep
 from pythonopenscad._profiled_extrude import profiled_sweep
 from pythonopenscad.m3dapi import M3dRenderer, RenderContext, RenderContextCrossSection
 from pythonopenscad.render_cache import immutable
@@ -1724,6 +1724,36 @@ class _PathExtrusion(PoscParentBase):
         if self.has_children():
             self._reject_path_children()
 
+    def factory_deviations(self, tolerance=0.1):
+        """Find where the sides differ from the outlines of a PathFactory ``path=``.
+
+        Cuts the sides a quarter, half and three quarters of the way between
+        each pair of layers, and compares them with ``path.layer(r)`` in both
+        directions. Returns a ``DeviationReport`` of the places that are over
+        ``tolerance`` millimetres apart, worst first and at most one for each
+        contour and pair of layers. Print it to read it::
+
+            print(Linear_Extrude(path=factory).factory_deviations(tolerance=0.1))
+
+        An empty report means that no cut was over the tolerance, and does not
+        prove the whole surface. The ends and flat ledges are not measured.
+        Points are in the coordinates of this extrusion, before it is moved.
+        The factory must not start or end at an apex, and ``path.layer(r)``
+        must be right at every ``r``, not only at those in ``samples()``.
+        """
+        from .deviations import SweepSampling, measure_deviations
+
+        if not is_path_factory(self.path):
+            raise ValueError("factory_deviations() needs a PathFactory as path=")
+        self._validate_profile_options()
+        self._validate_path_input()
+        options = self._factory_options({})
+        sampling = SweepSampling(
+            **{key: options.get(key) for key in ("slices", "fn", "fa", "fs")},
+            **{"path_" + key: value for key, value in options["path_sampling"].items()})
+        return measure_deviations(factory_loft(self.path, getattr(self, self._extent_name), **options),
+                                  tolerance, sampling)
+
     def _path_tessellation(self, overrides):
         args = self.get_fn_fa_fs_args()
         for key, value in overrides.items():
@@ -1814,13 +1844,15 @@ class Linear_Extrude(_PathExtrusion):
         OPEN_SCAD_URL_TAIL_2D,
     )
     
+    def _factory_options(self, overrides):
+        return dict(center=self.center, twist=self.twist, slices=self.slices, scale=self.scale_,
+                    fn=self._path_tessellation(overrides)['fn'], path_sampling=self._outline_sampling())
+
     def _build_path(self, overrides):
+        if is_path_factory(self.path):
+            return factory_sweep(self.path, self.height, **self._factory_options(overrides))
         fn = self._path_tessellation(overrides)['fn']
         path_sampling = self._outline_sampling()
-        if is_path_factory(self.path):
-            return factory_sweep(self.path, self.height, center=self.center,
-                                 twist=self.twist, slices=self.slices, scale=self.scale_, fn=fn,
-                                 path_sampling=path_sampling)
         if self.profile is not None:
             height = resolve_extent(self.height, self.profile, rotational=False)
             return profiled_sweep(self.path, self.profile, height, center=self.center,
@@ -1877,12 +1909,14 @@ class Rotate_Extrude(_PathExtrusion):
         'Rotate_Extrude',
     )
     
+    def _factory_options(self, overrides):
+        return dict(rotational=True, path_sampling=self._outline_sampling(), **self._path_tessellation(overrides))
+
     def _build_path(self, overrides):
+        if is_path_factory(self.path):
+            return factory_sweep(self.path, self.angle, **self._factory_options(overrides))
         tessellation = self._path_tessellation(overrides)
         path_sampling = self._outline_sampling()
-        if is_path_factory(self.path):
-            return factory_sweep(self.path, self.angle, rotational=True, path_sampling=path_sampling,
-                                 **tessellation)
         if self.profile is not None:
             angle = resolve_extent(self.angle, self.profile, rotational=True)
             return profiled_sweep(self.path, self.profile, angle, rotational=True,

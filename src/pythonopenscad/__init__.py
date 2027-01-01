@@ -170,6 +170,7 @@ except ImportError:
     HAS_VIEWER = False
 
 from .components import Component, Ontology
+from .deviations import Deviation, DeviationReport, MeshCorner, SweepSampling
 from .measurement import Measurement
 from .resources import generate_resources
 from .session import RenderSession
@@ -179,7 +180,11 @@ __all__ = [
     "generate_resources",
     "Component",
     "Ontology",
+    "Deviation",
+    "DeviationReport",
     "Measurement",
+    "MeshCorner",
+    "SweepSampling",
     "RenderSession",
     "Arg",
     "BACKGROUND",

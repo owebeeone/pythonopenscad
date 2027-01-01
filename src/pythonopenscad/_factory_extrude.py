@@ -4,7 +4,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from itertools import pairwise, product
 import math
 
@@ -13,8 +13,8 @@ import numpy as np
 from ._analytic_extrude import _resolve
 from ._apex_extrude import apex_solid
 from ._extrusion_profile import _DefaultExtent
-from ._factory_sampling import sweep_samples
-from ._profiled_extrude import _Ring, _source_families, _sweep_normal
+from ._factory_sampling import _Probe, sweep_samples
+from ._profiled_extrude import _Ring, _placements, _source_families, _sweep_normal
 
 
 def _layer(factory, r):
@@ -284,8 +284,51 @@ def _edge_midpoint(first, last):
     return replace(first, t=t)
 
 
-def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None, slices=None,
-                  scale=None, fn=None, fa=None, fs=None, path_sampling=None):
+@dataclass
+class FactoryLoft:
+    """Sampled and aligned layers, ready to join. With an apex, layers is None."""
+
+    parameters: tuple
+    samples: list
+    sections: dict
+    rings: dict
+    layers: list | None
+    loop: bool
+    reverse: bool
+    winding: dict
+    seam_shifts: dict
+    corner_normals: object
+    evaluate: object
+    scale: float
+    build: object
+
+    def sides(self, name):
+        """Join one contour as the solid does: vertices, faces, and the first vertex of each layer."""
+        from ._lofter._loft import loft_rings
+
+        outlines = [layer.contours[name] for layer in self.layers]
+        placed = [xy @ layer.placement[:, :2].T + layer.placement[:, 2] for xy, layer in zip(outlines, self.layers)]
+        mesh = loft_rings(placed, match_rings=outlines, boundaries=[layer.boundaries[name] for layer in self.layers],
+                          loop=self.loop, reverse=self.reverse ^ bool(self.winding[name] < 0),
+                          corner_normals=partial(self.corner_normals, name))
+        return mesh.vertices, mesh.faces, np.cumsum([0, *map(len, outlines)])
+
+    def outlines(self, sample, tolerance):
+        """The factory's own outlines for a sample, drawn to a tolerance in final millimetres."""
+        drawn = sample.boundary.path.tolerance
+        section = _section(sample, {}, {}, self.scale * max(1., drawn / tolerance), {})
+        return {name: _ring_samples(section, name)[0] for name in section.rings}
+
+    def corners(self, index, name):
+        return _vertices(self.rings[index][name][0], self.sections[index].corners[name], "corner")
+
+
+def factory_sweep(factory, extent, **options):
+    return factory_loft(factory, extent, **options).build()
+
+
+def factory_loft(factory, extent, *, rotational=False, center=False, twist=None, slices=None,
+                 scale=None, fn=None, fa=None, fs=None, path_sampling=None):
     from ._lofter import LoftLayer, loft_solid
     from .path import PathFactoryApex
 
@@ -297,6 +340,11 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
     def evaluate(r):
         layer = _layer(factory, r)
         return layer, None if isinstance(layer, PathFactoryApex) else _resolve(layer.outline)
+
+    def evaluate_sample(r):
+        layer, boundary = evaluate(r)
+        placement, rotation = _placements(np.array([layer.position]), extent, center, twist, factors, rotational)
+        return _Probe(layer, boundary, layer.position, placement[0], rotation[0])
 
     path_sampling = path_sampling or {}
     parameters, samples = sweep_samples(
@@ -423,6 +471,8 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
             normals.append(direction(name, layer, address, frame.tangent, tuple(target.outline[local])))
         return normals
 
+    loft = FactoryLoft(parameters, samples, regular, ring_data, None, loop, reverse, winding, seam_shifts,
+                       corner_normals, evaluate_sample, max(1., *factors), None)
     if apexes:
         name, = names
         outlines = [None if i in apexes else ring_data[i][name][0].outline for i in range(len(samples))]
@@ -445,10 +495,12 @@ def factory_sweep(factory, extent, *, rotational=False, center=False, twist=None
                               tuple(ring.outline[(edge + 1) % len(ring.outline)])),
                     tip_normal)
 
-        return apex_solid(outlines, apexes, placements, [pin[name] for pin in pins],
-                          reverse=reverse, wall_normals=lambda *args: corner_normals(name, *args),
-                          fan_normals=fan_normals)
+        loft.build = partial(apex_solid, outlines, apexes, placements, [pin[name] for pin in pins],
+                             reverse=reverse, wall_normals=lambda *args: corner_normals(name, *args),
+                             fan_normals=fan_normals)
+        return loft
 
-    solid_layers = [LoftLayer({name: ring.outline for name, (ring, _) in ring_data[i].items()},
-                              placements[i], pins[i]) for i in mesh_indices]
-    return loft_solid(solid_layers, loop=loop, reverse=reverse, corner_normals=corner_normals)
+    loft.layers = [LoftLayer({name: ring.outline for name, (ring, _) in ring_data[i].items()},
+                             placements[i], pins[i]) for i in mesh_indices]
+    loft.build = partial(loft_solid, loft.layers, loop=loop, reverse=reverse, corner_normals=corner_normals)
+    return loft
