@@ -325,19 +325,24 @@ def _placements(positions, extent, center, twist, scale, rotational):
 
 def _sweep_normal(local_tangent, point, placement, rotation, local_velocity, dp,
                   extent, twist, scale, rotational, sign):
-    tangent = placement[:, :2] @ _xy(local_tangent)
-    swept = placement[:, :2] @ local_velocity
+    # Called once per corner, where plain floats are much faster than NumPy calls.
+    (ax, bx, _), (ay, by, _), (az, bz, _) = placement.tolist()
+    u, v = local_tangent.real, local_tangent.imag
+    tx, ty, tz = ax * u + bx * v, ay * u + by * v, az * u + bz * v
+    u, v = map(float, local_velocity)
+    sx, sy, sz = ax * u + bx * v, ay * u + by * v, az * u + bz * v
     if rotational:
-        swept[:2] += dp * (math.pi / 180) * point[0] * _xy(1j * rotation)
+        turn = dp * (math.pi / 180) * point[0] * 1j * rotation
+        sx, sy = sx + turn.real, sy + turn.imag
     else:
         local = complex(*point)
         rotated = rotation * local
-        swept[:2] += (dp / extent) * (
-            (scale - 1.) * _xy(rotated)
-            + (placement[:, :2] @ _xy(local * -1j * math.radians(twist)))[:2]
-        )
-        swept[2] = dp
-    return sign * np.cross(tangent, swept)
+        spun = local * -1j * math.radians(twist)
+        rate = dp / extent
+        sx += rate * ((scale[0] - 1.) * rotated.real + ax * spun.real + bx * spun.imag)
+        sy += rate * ((scale[1] - 1.) * rotated.imag + ay * spun.real + by * spun.imag)
+        sz = dp
+    return np.array((sign * (ty * sz - tz * sy), sign * (tz * sx - tx * sz), sign * (tx * sy - ty * sx)), dtype=float)
 
 
 def _wall_normal(frame, point, placement, rotation, velocity, extent, twist, scale, rotational, sign):

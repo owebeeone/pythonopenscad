@@ -144,6 +144,19 @@ def _triangle_geometry(vertices):
     return area_vectors, directions, quality, valid
 
 
+def _unit(vector):
+    # One vector at a time, plain floats are much faster than NumPy calls.
+    vector = np.asarray(vector, dtype=float)
+    if vector.shape == (3,):
+        x, y, z = vector.tolist()
+        largest = max(abs(x), abs(y), abs(z))
+        if largest > 0 and math.isfinite(x) and math.isfinite(y) and math.isfinite(z):
+            x, y, z = x / largest, y / largest, z / largest
+            length = math.sqrt(x * x + y * y + z * z)
+            return x / length, y / length, z / length
+    raise ValueError("Corner normals must be finite nonzero 3D vectors")
+
+
 def _source_normals(face, refs, sizes, layers, source):
     """Resolve one face's source vectors as unit normals, or None per corner."""
     corners = tuple(refs[index] for index in face)
@@ -157,16 +170,7 @@ def _source_normals(face, refs, sizes, layers, source):
         return None, None, None
     if len(vectors) != 3:
         raise ValueError("Normal source must return three triangle corner entries")
-    normals = []
-    for vector in vectors:
-        if vector is not None:
-            vector = np.asarray(vector, dtype=float)
-            if vector.shape != (3,) or not np.isfinite(vector).all() or not np.any(vector):
-                raise ValueError("Corner normals must be finite nonzero 3D vectors")
-            scaled = vector / np.max(np.abs(vector))
-            vector = (scaled / np.linalg.norm(scaled)).tolist()
-        normals.append(vector)
-    return tuple(normals)
+    return tuple(None if vector is None else _unit(vector) for vector in vectors)
 
 
 def _dot(a, b):

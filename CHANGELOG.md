@@ -9,6 +9,7 @@
   such as an ellipse. Some corners where the curve starts and ends had flat normals.
 - Every example defines `PYTHONOPENSCAD_MODELS`, the list that the AnchorSCAD desktop
   viewer needs to open a script. The docs explain it.
+- Smooth `path=` extrusions build up to twice as fast, with the same surfaces.
 
 ## 3.1.0
 

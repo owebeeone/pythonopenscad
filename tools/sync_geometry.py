@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1] / "src/pythonopenscad"
 PINS = {
     "path": ("_path_import", "v0.1.1", "778be87ae36ee284d79177c8124282438a772d2a",
              "9baa4f5c84093ce6b367b2a965619ae19cde99715ec55f806bb245b77407509c"),
-    "lofter": ("_lofter", "v0.1.1", "47a75b27a3c0335e49522c105925b05a95113d64",
-               "703914ae7e2ab3f9f00ebaaf82ce89919a89668ed7ab85f32c78acce67814e6d"),
+    "lofter": ("_lofter", "v0.1.2", "cdc9d596d26486fc600b482926fc023101fb1a83",
+               "cf30d16309c07450b9b4863219f7634bb81b0c81caff8fa88b384075f5e356dd"),
 }
 
 
