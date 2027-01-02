@@ -27,6 +27,7 @@ def pipe(radius, extra=0):
 
 # Subtracting one finished tube from another would leave a wall inside the bore.
 model = pipe(BORE + WALL) - pipe(BORE, extra=1)
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="pipe_elbow.stl", png="pipe_elbow.png", axes=False)

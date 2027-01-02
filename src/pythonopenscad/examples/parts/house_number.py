@@ -29,6 +29,7 @@ model = LazyUnion()(
     plate.color("navy").setDescriptor(Material("Plate")),
     number.color("white").setDescriptor(Material("Number")),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, three_mf="house_number.3mf", glb="house_number.glb", png="house_number.png", axes=False)

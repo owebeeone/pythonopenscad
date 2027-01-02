@@ -12,16 +12,35 @@ def ball():
     return Sphere(r=10, _fn=96) - Color("red")(Cube([10, 10, 10]).translate([0, 2, 0]))
 
 
+PYTHONOPENSCAD_MODELS = [ball]
+
 if __name__ == "__main__":
-    posc_main([ball])
+    posc_main(PYTHONOPENSCAD_MODELS)
 ```
 
 Run the script with `--view` to open the window, or `--help` for every option.
 Press `?` in the window for its controls.
 
+## List the models in a script
+
+Every script should define `PYTHONOPENSCAD_MODELS`, a list of its models. Each entry is a
+model, or a function without arguments that makes one. The name must be exact, and the list
+can't be empty.
+
+The list tells other programs what the script offers. The AnchorSCAD desktop viewer needs it
+to open a PythonOpenSCAD file, and shows the last model first:
+
+```sh
+pip install "anchorscad[desktop]"
+anchorscad-desktop --trust-python ball.py
+```
+
+`--trust-python` is needed because opening the file runs it. Keep calls that write files under
+`if __name__ == "__main__":`, so that opening the script only builds its models.
+
 ## Command line
 
-For scripts calling `posc_main([model])`, select one or both formats.
+For scripts calling `posc_main(PYTHONOPENSCAD_MODELS)`, select one or both formats.
 
 ```sh
 python model.py --3mf --stl --no-view --output-base housing
@@ -74,8 +93,10 @@ def make_model():
     solid = Linear_Extrude(height=6.5, twist=-40, scale=(1.35, 0.70), slices=11)(profile)
     return Color(c=[0.33, 0.68, 0.73])(solid)
 
+PYTHONOPENSCAD_MODELS = [make_model]
+
 if __name__ == "__main__":
-    posc_main([make_model])
+    posc_main(PYTHONOPENSCAD_MODELS)
 ```
 
 ![Flat source SVG profile with markers at the two joins between the circular arcs](https://raw.githubusercontent.com/owebeeone/pythonopenscad/master/assets/profiles/production-crease.png)

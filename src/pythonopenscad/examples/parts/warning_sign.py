@@ -34,6 +34,7 @@ model = LazyUnion()(
     face.color("gold").setDescriptor(Material("Yellow")),
     inlay.color([0.1, 0.1, 0.1]).setDescriptor(Material("Black")),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, three_mf="warning_sign.3mf", png="warning_sign.png", axes=False)

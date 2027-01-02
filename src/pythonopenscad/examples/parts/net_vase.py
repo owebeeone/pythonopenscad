@@ -225,6 +225,7 @@ def cavity():
 
 
 model = Linear_Extrude(path=NetSkin()) - cavity()
+PYTHONOPENSCAD_MODELS = [model]
 
 
 if __name__ == "__main__":

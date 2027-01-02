@@ -131,7 +131,8 @@ def find_gist(cls):
             return ""
         name = found[0].relative_to(ROOT / "examples").with_suffix("").as_posix()
     source = (ROOT / f"examples/{name}.py").read_text(encoding="utf-8")
-    model = source.split("# 2. Create an instance of the model.\n")[1].split("# 3.")[0].strip()
+    model = source.split("# 2. Create an instance of the model.\n")[1].split("# 3.")[0]
+    model = model.replace("PYTHONOPENSCAD_MODELS = [MODEL]", "").strip()
     imports = next(line for line in source.splitlines() if line.startswith("from pythonopenscad import"))
     result = f"```python\n{imports}\n\n{model}\n```\n"
     picture = ROOT / f"examples/{name}.png"
@@ -289,7 +290,7 @@ CONTENTS = {
     "guides/importing": "SVG, DXF, STL, 3MF, GLB and height maps",
     "guides/curves": "exact arcs and splines, offsets, profiled sweeps, and every detail of path factories, "
                      "including checking the surface with factory_deviations()",
-    "guides/viewer": "interactive window and command line",
+    "guides/viewer": "interactive window, command line, and the PYTHONOPENSCAD_MODELS list that every script defines",
     "guides/openscad": "`.scad` output, OpenSCAD equivalents, `$fn`",
     "reference/index": "every class with its short form",
     "reference/shapes-2d": "Square, Circle, Polygon, Text",
@@ -334,6 +335,7 @@ def build_text():
              "- `a + b` joins, `a - b` cuts, `a * b` keeps the overlap. Cut past the surface, and overlap what should fuse.",
              "- `generate_resources(model, stl=\"part.stl\")` writes files. `model.write()` writes only OpenSCAD source.",
              "- `print(model.measure())` shows the bounds, volume and number of separate pieces. Check them before finishing.",
+             "- Put `PYTHONOPENSCAD_MODELS = [model]` in every script, so that viewers can find its models.",
              f"\nEverything in one file: [llms-full.txt]({URL}llms-full.txt)\n"]
     for heading, names in PAGES:
         index += [f"## {heading}\n", *(f"- [{title(n)}]({URL}{n}.md): {CONTENTS[n]}" for n in names), ""]

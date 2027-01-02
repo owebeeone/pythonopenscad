@@ -14,7 +14,7 @@ from pythonopenscad.m3dapi import M3dRenderer
 from analytic_extrude_test import _normals_at, _render, _ring, _triangle_set
 
 from pythonopenscad.path import (
-    Contour, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer, SourceAddress,
+    Contour, CubicBezier, EllipticalArc, Line, Path, PathFactory, PathFactoryLayer, SourceAddress,
     SourceSegment,
 )
 
@@ -53,6 +53,86 @@ class VariableSection(PathFactory):
 
     def boundaries(self, r):
         return {"crease": SourceAddress(self.segment_id("arc", r), 0., "right")}
+
+
+class ClosedCurve(PathFactory):
+    """Each outline is one closed curve, so its first and last addresses share a vertex."""
+
+    def __init__(self, extent, pointed):
+        self.extent = extent
+        self.pointed = pointed
+
+    def samples(self):
+        return (0., .25, .5, .75, 1.)
+
+    def stretch(self, r):
+        return 1 + .3 * math.sin(math.tau * r), .6 * math.pi * math.cos(math.tau * r)
+
+    def controls(self, sx, sy):
+        return [x * sx + y * sy * 1j for x, y in ((-2, 0), (4, -5), (4, 5), (-2, 0))]
+
+    def layer(self, r):
+        s, _ = self.stretch(r)
+        if self.pointed:
+            curve = CubicBezier(*(6 + c for c in self.controls(s, 1 / s)))
+        else:
+            curve = EllipticalArc(6 + 0j, complex(2 * s), 3j / s, 0., math.tau)
+        # Different tolerances give neighbouring layers different numbers of points.
+        path = Path((Contour((SourceSegment.from_curve("only", curve),)),), tolerance=.05 if r < .5 else .002)
+        return PathFactoryLayer(self.extent * r, path)
+
+    def derivative(self, r, address):
+        s, ds = self.stretch(r)
+        sx, sy = ds, -ds / s**2
+        if self.pointed:
+            (x, y), = CubicBezier(*self.controls(sx, sy)).evaluate([address.t])
+            return x, y, self.extent
+        angle = math.tau * address.t
+        return 2 * sx * math.cos(angle), 3 * sy * math.sin(angle), self.extent
+
+    def seam(self, r, end):
+        """Vertex, tangent and velocity of the curve's start (end=0) or end (end=1)."""
+        curve = self.layer(r).outline.contours[0].segments[0].spans[0].curve
+        (point,), (tangent,) = curve.evaluate([float(end)], direction="tangent")
+        return point, tangent, self.derivative(r, SourceAddress("only", float(end)))
+
+
+@pytest.mark.parametrize("rotational", [False, True])
+@pytest.mark.parametrize("extent", [60, -60])
+@pytest.mark.parametrize("pointed", [False, True])
+def test_single_closed_curve_has_exact_normals_on_each_side_of_its_ends(pointed, extent, rotational):
+    factory = ClosedCurve(extent, pointed)
+    model = p.Rotate_Extrude(path=factory, _fn=72) if rotational else p.Linear_Extrude(path=factory)
+    _, corners = _render(model)
+    sides = {0: 0, 1: 0}
+    for r in factory.samples():
+        angle = math.radians(extent * r) if rotational else 0.
+        radial, around = [math.cos(angle), math.sin(angle), 0.], [-math.sin(angle), math.cos(angle), 0.]
+        across, up = (radial, [0., 0., 1.]) if rotational else ([1., 0., 0.], [0., 1., 0.])
+        along = around if rotational else [0., 0., 1.]
+        across, up, along = map(np.array, (across, up, along))
+        expected = {}
+        for end in sides:
+            (x, y), (tx, ty), (dx, dy, step) = factory.seam(r, end)
+            point = x * across + y * up + (0. if rotational else extent * r) * along
+            sweep = dx * across + dy * up + (x * math.radians(step) if rotational else step) * along
+            normal = np.cross(tx * across + ty * up, sweep)
+            normal /= np.linalg.norm(normal) * np.sign(normal @ (ty * across - tx * up))
+            expected[end] = normal
+        if pointed:
+            assert expected[0] @ expected[1] < .5
+        else:
+            np.testing.assert_allclose(expected[0], expected[1], atol=1e-12)
+        at_seam = np.all(np.isclose(corners[..., :3], point, atol=1e-8), axis=-1)
+        for triangle, mask in zip(corners[at_seam.any(axis=1)], at_seam[at_seam.any(axis=1)]):
+            if abs(triangle[mask, 3:6] @ along).max() > 1 - 1e-9:
+                continue  # an end cap
+            # The curve starts upwards on an ellipse, and downwards on the pointed outline.
+            height = ((triangle[:, :3] - point) @ up).sum()
+            end = int((height > 0) == pointed)
+            np.testing.assert_allclose(triangle[mask, 3:6][0], expected[end], atol=1e-7)
+            sides[end] += 1
+    assert min(sides.values()) >= 4
 
 
 @pytest.mark.parametrize("extent", [8, -8])

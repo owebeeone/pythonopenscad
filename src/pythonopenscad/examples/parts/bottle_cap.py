@@ -24,6 +24,7 @@ ridges = Union()(*[ridge.rotate([0, 0, 360 * i / RIDGES]) for i in range(RIDGES)
 
 # Printed upside down: the closed top is on the bed.
 model = body + ridges - Cylinder(h=HEIGHT, r=inner, _fn=128).translate([0, 0, TOP])
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="bottle_cap.stl", png="bottle_cap.png", axes=False)

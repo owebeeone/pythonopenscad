@@ -25,6 +25,7 @@ class Flare(PathFactory):
 
 
 model = Rotate_Extrude(path=Flare(), _fn=48)
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, glb="factory.glb", scad="factory.scad")

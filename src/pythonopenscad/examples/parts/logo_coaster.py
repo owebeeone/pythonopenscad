@@ -32,6 +32,7 @@ model = Cylinder(h=THICKNESS + 1.5, r=DIAMETER / 2, _fn=128)
 # Lower everything inside the rim, then engrave it.
 model -= Cylinder(h=5, r=DIAMETER / 2 - 2, _fn=128).translate([0, 0, THICKNESS])
 model = (model - engraving).color("peru")
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="logo_coaster.stl", png="logo_coaster.png", axes=False)

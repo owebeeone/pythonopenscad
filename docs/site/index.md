@@ -18,6 +18,7 @@ for x in (10, 40):
     through = Cylinder(h=7, r=2, _fn=64).rotate([-90, 0, 0])
     mount -= through.translate([x, 18, 22])
 
+PYTHONOPENSCAD_MODELS = [mount]
 generate_resources(mount, stl="mount.stl", png="mount.png")
 print(mount.measure())
 ```

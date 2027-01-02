@@ -47,6 +47,7 @@ side_view = Polygon([
 hook = plug + side_view.linear_extrude(height=12)
 
 model = panel + hook.translate([-24, 0, 0])
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(panel, stl="honeycomb_panel.stl")

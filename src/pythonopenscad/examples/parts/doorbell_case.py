@@ -287,6 +287,7 @@ model = LazyUnion()(*[
     .setDescriptor(Material("Translucent" if name == "button_cap" else "Body", part=name))
     for name, part in print_layout(parts).items()
 ])
+PYTHONOPENSCAD_MODELS = [model]
 
 
 if __name__ == "__main__":

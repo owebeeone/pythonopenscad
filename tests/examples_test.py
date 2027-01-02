@@ -26,6 +26,8 @@ def test_part(name, tmp_path, monkeypatch, capsys):
     # The pictures need a graphics context. Everything else runs as written.
     monkeypatch.setattr(resources, "_write_png", lambda *_: None)
     module = runpy.run_module(f"{parts.__name__}.{name}", run_name="__main__")
+    only, = module["PYTHONOPENSCAD_MODELS"]
+    assert only is module["model"]
     printed = capsys.readouterr().out.splitlines()
     block = module["__doc__"].split("Prints::\n\n")[1]
     recorded = [line.strip() for line in block.splitlines() if line.strip()]
@@ -40,7 +42,7 @@ def test_part(name, tmp_path, monkeypatch, capsys):
 
 
 def test_index_and_pictures():
-    listed = set(re.findall(r"``(\w+)``", parts.__doc__)) - {"model"}
+    listed = set(re.findall(r"``(\w+)``", parts.__doc__)) - {"model", "PYTHONOPENSCAD_MODELS"}
     assert listed == set(NAMES)
     if (ROOT / "assets/parts").is_dir():
         assert {f.stem for f in (ROOT / "assets/parts").glob("*.png")} == set(NAMES)
@@ -52,6 +54,12 @@ def test_materials_do_not_overlap(tmp_path, monkeypatch):
         measured = importlib.import_module(f"{parts.__name__}.{name}").model.measure()
         total = sum(m.volume for m in measured.materials.values())
         assert total == pytest.approx(measured.volume, rel=1e-6), name
+
+
+def test_gists_list_their_models():
+    for source in (Path(p.__file__).parent / "examples").glob("gists_*/*.py"):
+        if source.name != "__init__.py":
+            assert re.search(r"^PYTHONOPENSCAD_MODELS = \[\w+", source.read_text(encoding="utf-8"), re.M), source
 
 
 def test_packaged_gists_match_the_repository():

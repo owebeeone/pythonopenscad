@@ -39,6 +39,7 @@ class Grip(PathFactory):
 
 bore = Cylinder(h=LENGTH + 2, r=PEN, _fn=96).translate([0, 0, -1])
 model = Linear_Extrude(path=Grip(), path_fn=96) - bore
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="pen_grip.stl", glb="pen_grip.glb", png="pen_grip.png", axes=False)

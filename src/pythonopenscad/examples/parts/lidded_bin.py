@@ -186,6 +186,7 @@ model = LazyUnion()(
     bin_.color("steelblue").setDescriptor(Material("Bin", part="Bin")),
     Union()(frame, *lids).translate([0, depth + 8, 0]).color("orange").setDescriptor(Material("Lids", part="Lids")),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 
 if __name__ == "__main__":

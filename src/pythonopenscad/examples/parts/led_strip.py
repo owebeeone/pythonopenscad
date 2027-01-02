@@ -37,6 +37,7 @@ for i in range(LEDS):
 # Each link leads from a name to a broader one. A name can have several.
 groups = {f"group/{n + 1}": {"volts": 12} for n in range((LEDS + 2) // 3)}
 model = LazyUnion()(*regions).setDescriptor(Ontology(tuple(links), groups)).setMetadataName("LED strip")
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, glb="led_strip.glb", png="led_strip.png", axes=False)

@@ -38,6 +38,7 @@ model = LazyUnion()(
     jig.color("orange").setDescriptor(Material("Jig")),
     part.translate([0, 0, -20]).color("silver").setDescriptor(Material("Part", physical=False)),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="drill_jig.stl", three_mf="drill_jig.3mf", png="drill_jig.png", axes=False)

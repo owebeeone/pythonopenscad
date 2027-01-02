@@ -49,7 +49,8 @@ from pythonopenscad.posc_main import posc_main
 
 # 2. Create an instance of the model.
 MODEL = Offset(delta=2)(Square(10)) - Square(10)
+PYTHONOPENSCAD_MODELS = [MODEL]
 
 # 3. Use the `posc_main` utility to process the model.
 if __name__ == "__main__":
-    posc_main([MODEL], default_view=True, default_scad=True)
+    posc_main(PYTHONOPENSCAD_MODELS, default_view=True, default_scad=True)

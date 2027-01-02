@@ -17,6 +17,7 @@ for i in range(6):
     hole = Cylinder(h=16, r=2, _fn=24)
     drilled = drilled - hole.translate([13 * math.cos(angle), 13 * math.sin(angle), -1])
 model = Color("steelblue")(drilled)
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, three_mf="flanges.3mf", axes=False,

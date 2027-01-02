@@ -51,6 +51,7 @@ def cutter(path):
 
 # A negative offset moves the outline inward, and keeps its corners round.
 model = Linear_Extrude(height=THICKNESS, path=outline) - cutter(outline.offset(-BORDER)) - cutter(bolts)
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="gasket.stl", glb="gasket.glb", png="gasket.png", axes=False)

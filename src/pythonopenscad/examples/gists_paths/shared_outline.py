@@ -16,6 +16,7 @@ outline = Path((outside, Contour((hole,))), tolerance=0.01)
 expanded = outline.offset(0.25)
 linear = Linear_Extrude(height=9, twist=35, slices=20, path=expanded)
 sector = Rotate_Extrude(angle=115, _fn=96, path=expanded)
+PYTHONOPENSCAD_MODELS = [linear, sector]
 
 if __name__ == "__main__":
     for name, model in (("linear", linear), ("sector", sector)):

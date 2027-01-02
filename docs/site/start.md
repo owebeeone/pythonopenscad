@@ -19,6 +19,7 @@ name = Text("SPARE", size=8, halign="center", valign="center", _fn=32)
 raised = name.linear_extrude(height=1.2).translate([34, 10, 2.8])
 
 tag = body - hole + raised
+PYTHONOPENSCAD_MODELS = [tag]
 
 if __name__ == "__main__":
     generate_resources(tag, stl="tag.stl", png="tag.png")
@@ -37,6 +38,7 @@ number of separate pieces.
 - `a + b` joins shapes and `a - b` cuts. `a * b` keeps only what they share.
 - The hole starts 1 mm below the tag and ends 1 mm above it, so it cuts cleanly.
 - The letters start 0.2 mm inside the tag, so they fuse with it.
+- `PYTHONOPENSCAD_MODELS` lists the models in the script, so that a viewer can find them.
 
 ## Settings first, then shapes
 
@@ -64,10 +66,11 @@ On a computer with a display, this opens a window that you can turn and zoom:
 ```python
 from pythonopenscad.posc_main import posc_main
 
-posc_main([tag])
+posc_main(PYTHONOPENSCAD_MODELS)
 ```
 
-See [the viewer](guides/viewer.md) for its keys.
+See [the viewer](guides/viewer.md) for its keys, and for opening the script in the AnchorSCAD desktop
+viewer.
 
 ## Next
 

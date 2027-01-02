@@ -22,6 +22,7 @@ model = LazyUnion()(
     Color("lightseagreen")(text.translate([-20, 0, 0])),
     Color("peru")(image.translate([20, 0, 0])),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, glb="ridges.glb", axes=False,

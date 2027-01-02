@@ -48,6 +48,7 @@ model = LazyUnion()(
     *capacitor(Component("sensor/C1", "C1", {"value": "100nF"}), 9, 7),
     *capacitor(Component("sensor/C2", "C2", {"value": "10uF"}), 9, 12),
 ).setMetadataName("Sensor board")
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, glb="sensor_board.glb", three_mf="sensor_board.3mf", png="sensor_board.png", axes=False)

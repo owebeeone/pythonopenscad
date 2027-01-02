@@ -69,7 +69,8 @@ MODEL = LazyUnion()(
 # Notice the openscad version of this code only shows up once:
 #     Module("my_module")(Sphere(r=10), Cylinder(h=12, r=4))
 # This allows for more compact code and less duplicated processing.
+PYTHONOPENSCAD_MODELS = [MODEL]
 
 # 3. Use the `posc_main` utility to process the model.
 if __name__ == "__main__":
-    posc_main([MODEL], default_view=True, default_scad=True)
+    posc_main(PYTHONOPENSCAD_MODELS, default_view=True, default_scad=True)

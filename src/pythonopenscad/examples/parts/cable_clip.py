@@ -33,6 +33,7 @@ screw = Cylinder(h=BASE + 2, r=2, _fn=48).translate([SCREW_X, WIDTH / 2, -1])
 countersink = Cylinder(h=2.01, r1=2, r2=4, _fn=48).translate([SCREW_X, WIDTH / 2, BASE - 2])
 
 model = body - bore - mouth - screw - countersink
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="cable_clip.stl", png="cable_clip.png", axes=False)

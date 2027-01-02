@@ -36,6 +36,7 @@ half = CLEARANCE / 2
 low_brace = brace.translate([LOW[0] + half, 0, LOW[1] + half])
 high_brace = brace.rotate([0, -90, 0]).translate([HIGH[0] + T + half, 0, HIGH[1] + half])
 assembled = sides + low_brace + high_brace
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="phone_stand.stl")

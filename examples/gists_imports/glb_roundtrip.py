@@ -19,6 +19,7 @@ beacon = LazyUnion()(
 )
 generate_resources(beacon, glb="beacon.glb")
 model = Import("beacon.glb").translate([20, 0, 0])
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, glb="placed.glb", axes=False,

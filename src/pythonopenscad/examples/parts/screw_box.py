@@ -55,6 +55,7 @@ model = LazyUnion()(
     base.color("steelblue").setDescriptor(Material("Shell", part="Base")),
     lid_to_print.color("steelblue").setDescriptor(Material("Shell", part="Lid")),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     # The session shares the finished shapes between these files.

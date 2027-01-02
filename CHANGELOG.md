@@ -5,6 +5,10 @@
 - Add `factory_deviations(tolerance=0.1)` to `Linear_Extrude` and `Rotate_Extrude`.
   It reports where the sides of a `PathFactory` extrusion are too far from the
   factory's own outlines between layers, as places on the model and the factory.
+- Fix a false crease along `PathFactory` extrusions whose outline is one closed curve,
+  such as an ellipse. Some corners where the curve starts and ends had flat normals.
+- Every example defines `PYTHONOPENSCAD_MODELS`, the list that the AnchorSCAD desktop
+  viewer needs to open a script. The docs explain it.
 
 ## 3.1.0
 

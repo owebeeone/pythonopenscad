@@ -29,6 +29,7 @@ above_rim = Cube([200, 200, 20]).translate([-100, -100, HEIGHT])
 drain = Cylinder(h=FLOOR + 2, r=4, _fn=48).translate([0, 0, -1])
 
 model = twisted(outline) - cavity - above_rim - drain
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="spiral_planter.stl", png="spiral_planter.png", axes=False)

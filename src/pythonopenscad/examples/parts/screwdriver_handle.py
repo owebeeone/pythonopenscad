@@ -39,6 +39,7 @@ model = LazyUnion()(
     core.color("orange").setDescriptor(Material("Hard")),
     grip.color([0.15, 0.15, 0.15]).setDescriptor(Material("Soft")),
 )
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, three_mf="screwdriver_handle.3mf", png="screwdriver_handle.png", axes=False)

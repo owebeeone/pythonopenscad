@@ -190,6 +190,7 @@ def make_plate(body, lid):
 
 body, lid = make_body(), make_lid()
 model = make_plate(body, lid)
+PYTHONOPENSCAD_MODELS = [model]
 
 
 if __name__ == "__main__":

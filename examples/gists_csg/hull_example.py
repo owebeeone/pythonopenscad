@@ -51,7 +51,8 @@ MODEL = Hull()(
     Color("red")(Translate([-10,0,0])(Sphere(r=5))),
     Color("blue")(Translate([10,0,0])(Cube([1,1,15], center=True)))
 )
+PYTHONOPENSCAD_MODELS = [MODEL]
 
 # 3. Use the `posc_main` utility to process the model.
 if __name__ == "__main__":
-    posc_main([MODEL], default_view=True, default_scad=True)
+    posc_main(PYTHONOPENSCAD_MODELS, default_view=True, default_scad=True)

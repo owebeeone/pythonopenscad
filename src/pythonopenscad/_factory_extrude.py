@@ -464,9 +464,13 @@ def factory_loft(factory, extent, *, rotational=False, center=False, twist=None,
                     if target.families[address] == family
                     and any(lo <= address.t <= hi for lo, hi in available[edge_layer][name][family])
                 ]
-                if len(candidates) != 1:
+                if not candidates:
                     normals.append(None)
                     continue
+                if len(candidates) > 1:
+                    # A closed curve starts and ends at one vertex. Use the side the edge is on.
+                    middle = (edge_samples[0].address.t + edge_samples[1].address.t) / 2
+                    candidates.sort(key=lambda candidate: abs(candidate[0].t - middle))
                 address, frame = candidates[0]
             normals.append(direction(name, layer, address, frame.tangent, tuple(target.outline[local])))
         return normals

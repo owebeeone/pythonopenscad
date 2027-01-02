@@ -27,6 +27,7 @@ def ring(radius):
 
 radii = [OUTER - i * (WALL + GAP) for i in range(RINGS)]
 model = Union()(*[ring(r) for r in radii]).translate([0, 0, HEIGHT / 2])
+PYTHONOPENSCAD_MODELS = [model]
 
 if __name__ == "__main__":
     generate_resources(model, stl="rotating_rings.stl", png="rotating_rings.png", axes=False)

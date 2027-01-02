@@ -1,6 +1,7 @@
 """Realistic parts, each combining several features of PythonOpenSCAD.
 
-Every module builds a ``model``. Run one to write its files and print its
+Every module builds a ``model`` and lists it in ``PYTHONOPENSCAD_MODELS``, where
+viewers look for it. Run one to write its files and print its
 measurements, which its docstring also records::
 
     python -m pythonopenscad.examples.parts.cable_clip

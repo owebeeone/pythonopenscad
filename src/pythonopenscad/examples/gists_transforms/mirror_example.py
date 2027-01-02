@@ -53,7 +53,8 @@ from pythonopenscad.posc_main import posc_main
 # 2. Create an instance of the model.
 MODEL = Mirror([1, 1, 0])(Translate([10, 0, 0])(Color('green')(Cube(size=5)))) \
     + Translate([10, 0, 0])(Color('red')(Cube(size=5))).setMetadataName("not mirrored")
+PYTHONOPENSCAD_MODELS = [MODEL]
 
 # 3. Use the `posc_main` utility to process the model.
 if __name__ == "__main__":
-    posc_main([MODEL], default_view=True, default_scad=True)
+    posc_main(PYTHONOPENSCAD_MODELS, default_view=True, default_scad=True)

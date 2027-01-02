@@ -49,7 +49,8 @@ MODEL = Polyhedron(
     points=[[10,10,0],[10,-10,0],[-10,-10,0],[-10,10,0], [0,0,10]],
     faces=[[0,1,4],[1,2,4],[2,3,4],[3,0,4], [3,2,1,0]]
 )
+PYTHONOPENSCAD_MODELS = [MODEL]
 
 # 3. Use the `posc_main` utility to process the model.
 if __name__ == "__main__":
-    posc_main([MODEL], default_view=True, default_scad=True)
+    posc_main(PYTHONOPENSCAD_MODELS, default_view=True, default_scad=True)
