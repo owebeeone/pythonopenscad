@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0
 
 - Add `factory_deviations(tolerance=0.1)` to `Linear_Extrude` and `Rotate_Extrude`.
   It reports where the sides of a `PathFactory` extrusion are too far from the
