@@ -44,13 +44,13 @@ def circle_radius(curve):
 
 
 def _angular_count(radius, sweep, fa, fs):
-    # The OpenSCAD fragment rule, with omitted split controls excluded.
+    # Count over a full turn, as OpenSCAD does, but meet both limits like other curves.
     if radius < 0.00000095367431640625:
         full_circle = 3.
     else:
-        requests = (360. / fa if fa is not None else math.inf,
-                    math.tau * (radius / fs) if fs is not None else math.inf)
-        full_circle = max(5., _ceil_count(min(requests)))
+        requests = (360. / fa if fa is not None else 0.,
+                    math.tau * (radius / fs) if fs is not None else 0.)
+        full_circle = max(5., _ceil_count(max(requests)))
     intervals = abs(sweep) * full_circle / math.tau
     return max(1, _ceil_count(intervals))
 

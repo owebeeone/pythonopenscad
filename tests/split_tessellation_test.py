@@ -33,7 +33,7 @@ def test_outline_arc_settings_and_count_precedence(rotational):
     for sampling, count in (
         ({"path_fa": 30}, 12),
         ({"path_fs": math.pi / 2}, 8),
-        ({"path_fa": 30, "path_fs": math.pi / 2}, 8),
+        ({"path_fa": 30, "path_fs": math.pi / 2}, 12),
         ({"path_fn": 6, "path_fa": 2, "path_fs": .02}, 6),
     ):
         solid, corners = _render(build(**sampling))
@@ -130,8 +130,8 @@ def test_factory_outline_settings_reach_context_and_preserve_named_addresses():
     xy = 8 + 2 * np.exp(1j * math.tau * .137)
     normal, = _normals_at(corners, [xy.real, xy.imag, 2.])
     assert normal == pytest.approx([math.cos(math.tau * .137), math.sin(math.tau * .137), 0.], abs=1e-8)
-    # Nine circular fragments and one explicitly named interior address.
-    assert solid.num_tri() == 2 * 10 * 2 + 2 * (10 - 2)
+    # Twelve circular fragments and one explicitly named interior address.
+    assert solid.num_tri() == 2 * 13 * 2 + 2 * (13 - 2)
 
 
 @pytest.mark.parametrize("constructor", [p.Linear_Extrude, p.Rotate_Extrude])

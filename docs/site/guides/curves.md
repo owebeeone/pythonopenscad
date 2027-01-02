@@ -417,11 +417,12 @@ length with a length setting. With an explicit subdivision count, straight
 pieces keep their default endpoints unless a profile segment overrides them.
 With all split controls omitted, the previous sampling defaults apply.
 
-Circular pieces follow the OpenSCAD fragment convention. The full-turn
-count rounds up the smaller of `360/fa` and `circumference/fs`, with a floor
-of five fragments, or three for tiny circles. Only supplied settings take
-part. Each arc gets its fraction of the full-turn count, rounded up.
-Elliptical arcs and spline spans subdivide using sampled interior tangent
-turn and numerical arc length and meet both supplied estimates. These
-estimates differ from a strict geometric bound. Boundary sampling with
+Every curve meets both the angle and the length setting, so adding a setting never
+makes a curve coarser. OpenSCAD's `$fa` and `$fs` work differently: a circle there
+uses whichever gives fewer fragments. For a circular piece, the full-turn count
+rounds up the larger of `360/fa` and `circumference/fs`, with a floor of five
+fragments, or three for tiny circles. Each arc gets its fraction of that count,
+rounded up. Elliptical arcs and spline spans subdivide using sampled interior
+tangent turn and numerical arc length. These estimates differ from a strict
+geometric bound. Boundary sampling with
 explicit angle or length replaces the default chord-error sampling.
